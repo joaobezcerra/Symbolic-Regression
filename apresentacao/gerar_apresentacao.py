@@ -191,7 +191,7 @@ class Deck:
         self.itens(self.ph(s, 4).text_frame, dir_[1:], tam)
         self.rodape(s)
 
-    # Slide de texto e fórmulas empilhados: ('t', texto) ou ('m', latex)
+    # Slide de texto e fórmulas empilhados: tipo t para texto, tipo m para fórmula
     def matematica(self, titulo, blocos, tam_texto=20, tam_formula=26):
         s = self.p.slides.add_slide(self.L['Title Only'])
         s.shapes.title.text = titulo
