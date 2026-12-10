@@ -62,6 +62,32 @@ def texto(prog, nomes):
     return pilha[0]
 
 
+# Converte o programa em expressão SymPy (matemática simbólica)
+def simbolica(prog, simbolos):
+    import sympy as sp
+    regras = {
+        'add': lambda a, b: a + b,
+        'sub': lambda a, b: a - b,
+        'mul': lambda a, b: a * b,
+        'div': lambda a, b: a / b,
+        'max': sp.Max,
+        'min': sp.Min,
+        'sqrt': lambda a: sp.sqrt(sp.Abs(a)),
+        'log': lambda a: sp.log(1 + sp.Abs(a)),
+        'tanh': sp.tanh,
+    }
+    pilha = []
+    for tok in reversed(prog):
+        if isinstance(tok, str):
+            n_args = FUNCOES[tok][0]
+            pilha.append(regras[tok](*[pilha.pop() for _ in range(n_args)]))
+        elif isinstance(tok, int):
+            pilha.append(simbolos[tok])
+        else:
+            pilha.append(sp.Float(tok, 3))
+    return pilha[0]
+
+
 # Profundidade da árvore
 def profundidade(prog):
     pilha = []
@@ -242,6 +268,12 @@ class RegressaoSimbolica:
 
     def expressao(self):
         return f'{self.a:.4g} + {self.b:.4g} * {texto(self.programa, self.nomes)}'
+
+    # Equação final a + b * programa, simplificada pelo SymPy
+    def expressao_simbolica(self, simbolos):
+        import sympy as sp
+        f = simbolica(self.programa, simbolos)
+        return sp.expand(sp.Float(self.a, 4) + sp.Float(self.b, 4) * f)
 
 
 # Vários programas com sementes diferentes; previsão = mediana

@@ -1,6 +1,6 @@
 # Desafio EV: previsão de MP2,5 (A) e reconstrução de lacunas (B) com programação genética
 
-Trabalho de João Gabriel de Morais Bezerra e Breno Ortiz Nalin, desenvolvido no LSNIA (Laboratório de Simulações Numéricas e Inteligência Artificial). A apresentação de 11 de dezembro de 2026 está em `apresentacao/` (PPTX no tema Fake Beamer e PDF).
+Trabalho de João Gabriel de Morais Bezerra e Breno Ortiz Nalin, desenvolvido no LSNIA (Laboratório de Simulações Numéricas e Inteligência Artificial). A apresentação de 11 de dezembro de 2026 está em `apresentacao/` (PPTX no tema Fake Beamer e PDF) e é gerada por `python apresentacao/gerar_apresentacao.py`, que usa o SymPy para deduzir as fórmulas e simplificar as equações evoluídas (requer python-pptx, sympy e matplotlib; o pipeline principal continua só com NumPy e Pandas).
 
 Este repositório aprimora os notebooks originais (`originais/DesafioA.ipynb` e `originais/DesafioB.ipynb`) com **programação genética (PG)** na forma de regressão simbólica. O código é único e resolve os dois desafios de ponta a ponta: `python desafio_pg.py` carrega os dados de `dados/`, explora as séries e os faltantes, divide cronologicamente em treino, validação e teste, ajusta os modelos só no treino, avalia com R², RMSE e MAPE e grava tudo em `resultados/` (`resultados.md` com as tabelas, `A_previsoes_teste.csv`, `B_metricas_teste.csv`, `B_poluentes_reconstruidos.csv` e o log). A execução leva cerca de 2 minutos e depende só de NumPy e Pandas. Cada etapa é uma função própria (`carregar_a`, `validar_a`, `escolher_a`, `testar_a` e as equivalentes do B), o que facilita explicar e reutilizar o código passo a passo.
 
@@ -45,3 +45,21 @@ Em todos os poluentes o método escolhido reduz bastante o erro da interpolaçã
 ## Histórico e limitações
 
 A versão anterior escolhia o modelo do A pelo menor RMSE em 4 janelas, o que levou à PG com todas as entradas e a um teste pior. Esta revisão passou para 8 janelas com a regra de 1 erro padrão e trocou o híbrido Ridge + PG no resíduo (RMSE de teste 7,89, empatado com a Ridge na validação) pela média simples, mais fácil de explicar. Como essas mudanças foram feitas depois de ver o primeiro teste, os números de teste desta versão devem ser lidos com essa ressalva. Ficam em aberto os picos do inverno seco no A, em que Ridge e PG subestimam, e o MAPE do NO, que os zeros tornam pouco informativo; para ele, R² e RMSE são as métricas de referência.
+
+## Matemática simbólica
+
+O problema é escrito como uma busca pela função que erra menos. No Desafio A, y_{t+1} = f(x_t) + ε, com x_t formado só pelo passado; no B, c_t = ĉ_t^lin + g(x_t) + ε, em que ĉ^lin é a interpolação linear da lacuna e g é uma correção aprendida em lacunas artificiais. Na Ridge, o SymPy calcula o gradiente do custo J(β) = ‖y - Zβ‖² + λ‖β‖², que vale 2λβ - 2Zᵀ(y - Zβ); igualando a zero chega-se a β = (ZᵀZ + λI)⁻¹Zᵀy, e na base da SVD cada peso é encolhido pelo fator s²/(s² + λ), sem nunca zerar. Na PG, o SymPy resolve as equações normais da escala linear (b = Cov(f, y)/Var(f), a = média de y - b·média de f) e converte cada programa evoluído em uma expressão simplificada (`gp.simbolica`), o que mostra, por exemplo, que duas sementes independentes chegaram à mesma equação para o MP2,5 de amanhã.
+
+## Referências
+
+1. IBM. O que é regressão ridge? 2023. https://www.ibm.com/br-pt/think/topics/ridge-regression
+2. Soczi, M. Ridge regression: step by step introduction with example. Medium. https://medium.com/@msoczi/ridge-regression-step-by-step-introduction-with-example-0d22dddb7d54
+3. DataCamp. Tutorial de regressão Lasso e Ridge em Python. 2024. https://www.datacamp.com/pt/tutorial/tutorial-lasso-ridge-regression
+4. Turing Talks #20: Regressão de Ridge e Lasso. Medium. https://medium.com/turing-talks/turing-talks-20-regress%C3%A3o-de-ridge-e-lasso-a0fc467b5629
+5. IME USP, MAE0229. Aula 4: Regressão linear múltipla. https://users.ime.usp.br/~yambar/MAE0229/Aula%204%20Regressao%20Linear%20Multipla/Aula%204.pdf
+6. Hoerl, A. E.; Kennard, R. W. Ridge regression: biased estimation for nonorthogonal problems. Technometrics, 12(1), 1970.
+7. Koza, J. R. Genetic Programming: on the programming of computers by means of natural selection. MIT Press, 1992.
+8. Keijzer, M. Improving symbolic regression with interval arithmetic and linear scaling. EuroGP 2003, LNCS 2610.
+9. Searson, D. P.; Leahy, D. E.; Willis, M. J. GPTIPS: an open source genetic programming toolbox for multigene symbolic regression. IMECS 2010.
+10. La Cava, W. et al. Learning concise representations for regression by evolving networks of trees (FEAT). ICLR 2019.
+11. Hastie, T.; Tibshirani, R.; Friedman, J. The Elements of Statistical Learning. 2ª ed., Springer, 2009.
