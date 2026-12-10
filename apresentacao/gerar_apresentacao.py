@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import sympy as sp
 from pptx import Presentation
 from pptx.dml.color import RGBColor
-from pptx.enum.text import PP_ALIGN
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Emu, Inches, Pt
 
 PASTA = Path(__file__).resolve().parent
@@ -23,7 +23,8 @@ import desafio_pg as D  # noqa: E402
 
 AZUL = RGBColor(0x26, 0x26, 0x8C)
 DATA = '11 de dezembro de 2026'
-RODAPE = 'LSNIA | Desafio EV: programação genética'
+LAB = 'Laboratório de Simulações Numéricas e Inteligência Artificial'
+RODAPE = LAB
 
 
 # Símbolos das entradas (padronizadas) usados na equação da PG
@@ -119,6 +120,12 @@ class Deck:
         self.ph(s, 13).text_frame.text = autores
         self.ph(s, 14).text_frame.text = instituicao
         self.ph(s, 15).text_frame.text = DATA
+        # Nomes, laboratório e data com espaço entre eles, todos centralizados
+        nomes = self.ph(s, 13)
+        for idx, topo, alt in ((14, Inches(4.6), Inches(0.5)), (15, Inches(5.4), Inches(0.6))):
+            ph = self.ph(s, idx)
+            ph.left, ph.top, ph.width, ph.height = nomes.left, topo, nomes.width, alt
+            ph.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
 
     def topicos(self, titulo, linhas, tam=20):
         s = self.p.slides.add_slide(self.L['Title and Content'])
@@ -132,15 +139,18 @@ class Deck:
         self.ph(s, 1).text_frame.text = esq[0]
         self.itens(self.ph(s, 2).text_frame, esq[1:], tam)
         self.ph(s, 3).text_frame.text = dir_[0]
+        # Cabeçalhos das duas colunas na mesma altura
+        for idx in (1, 3):
+            self.ph(s, idx).text_frame.vertical_anchor = MSO_ANCHOR.TOP
         self.itens(self.ph(s, 4).text_frame, dir_[1:], tam)
         self.rodape(s)
 
     # Slide de texto e fórmulas empilhados: tipo t para texto, tipo m para fórmula
-    def matematica(self, titulo, blocos, tam_texto=20, tam_formula=26):
+    def matematica(self, titulo, blocos, tam_texto=20, tam_formula=26, legenda=None):
         s = self.p.slides.add_slide(self.L['Title Only'])
         s.shapes.title.text = titulo
         largura = self.p.slide_width - Inches(1.2)
-        topo, limite = Inches(1.25), Inches(6.75)
+        topo, limite = Inches(1.25), Inches(5.6 if legenda else 6.75)
         pecas = []
         for tipo, conteudo in blocos:
             if tipo == 't':
@@ -171,7 +181,20 @@ class Deck:
                 w, h = int(medida[0] * escala), int(medida[1] * escala)
                 s.shapes.add_picture(conteudo, Inches(1.0), y, w, h)
                 y += h + int(Inches(0.12) * escala)
+        if legenda:
+            self.legenda(s, legenda)
         self.rodape(s)
+
+    # Legenda com o significado de cada símbolo, logo acima do rodapé
+    def legenda(self, s, itens):
+        tb = s.shapes.add_textbox(Inches(0.6), Inches(5.7), self.p.slide_width - Inches(1.2), Inches(0.85))
+        tf = tb.text_frame
+        tf.word_wrap = True
+        tf.vertical_anchor = MSO_ANCHOR.BOTTOM
+        tf.text = 'Símbolos: ' + ';  '.join(itens) + '.'
+        for r in tf.paragraphs[0].runs:
+            r.font.size = Pt(14)
+            r.font.color.rgb = RGBColor(0x44, 0x44, 0x44)
 
     def tabela(self, titulo, cab, linhas, destaque=(), nota=None, larg=None):
         s = self.p.slides.add_slide(self.L['Title Only'])
@@ -220,36 +243,39 @@ def main():
     eqs_pg_a = equacoes_simbolicas_a()
 
     d = Deck()
-    d.capa('Previsão e reconstrução de poluentes com programação genética',
-           'João Gabriel de Morais Bezerra\nBreno Ortiz Nalin',
-           'LSNIA, Laboratório de Simulações Numéricas e Inteligência Artificial\nDesafio EV: Desafios A e B')
+    d.capa('Previsão e Reconstrução de Poluentes com Programação Genética',
+           'João Gabriel de Morais Bezerra\nBreno Ortiz Nalin', LAB)
 
-    d.comparacao('Os dois desafios',
-                 ['Desafio A: MP2,5 de amanhã', '>Série diária, 2018 a 2022 (1375 dias)',
+    d.comparacao('Os Dois Desafios',
+                 ['Desafio A: MP2,5 Diário', '>Série diária, 2018 a 2022 (1375 dias)',
                   '>Prever o dia seguinte só com o passado', '>MP2,5 faltante em 5,7% dos dias',
                   '>Vento faltante em blocos de até 55 dias'],
-                 ['Desafio B: lacunas horárias', '>Seis poluentes, jun a ago de 2024 (1752 h)',
+                 ['Desafio B: Lacunas Horárias', '>Seis poluentes, jun a ago de 2024 (1752 h)',
                   '>Preencher as horas sem medição', '>Cerca de 3% faltante, lacunas de até 6 h',
                   '>NO com 271 zeros'])
 
     # O problema
-    d.matematica('Desafio A: o problema', [
+    d.matematica('Desafio A: O Problema', [
         ('t', 'Prever o MP2,5 de amanhã a partir do que foi medido até hoje:'),
         ('m', r'y_{t+1} = f(\mathbf{x}_t) + \varepsilon'),
         ('t', 'Entradas, todas do passado: MP2,5 de hoje, médias de 3 e 7 dias, variação de um dia, '
               'umidade e época do ano.'),
         ('t', 'Objetivo: encontrar a f que erra menos em dias que o modelo nunca viu.'),
-    ], tam_texto=22, tam_formula=30)
-    d.matematica('Desafio B: o problema', [
+    ], tam_texto=22, tam_formula=30,
+       legenda=['yₜ₊₁: MP2,5 do dia seguinte (µg/m³)', 'xₜ: vetor de entradas conhecidas no dia t',
+                'f: função que queremos encontrar', 'ε: erro que nenhum modelo explica'])
+    d.matematica('Desafio B: O Problema', [
         ('t', 'Numa lacuna, partimos da interpolação linear e aprendemos uma correção:'),
         ('m', r'\hat{c}_t = \hat{c}^{lin}_t + g(\mathbf{x}_t)'),
         ('t', 'A correção g usa a hora do dia, o perfil horário típico, os outros poluentes '
               'e a posição dentro da lacuna.'),
         ('t', 'Como o valor real é desconhecido, escondemos blocos de 2 a 6 h já medidos '
               '(lacunas artificiais) e medimos o quanto recuperamos.'),
-    ], tam_texto=22, tam_formula=30)
+    ], tam_texto=22, tam_formula=30,
+       legenda=['ĉₜ: valor reconstruído do poluente na hora t', 'ĉₜˡⁱⁿ: interpolação linear da lacuna na hora t',
+                'g: correção aprendida', 'xₜ: vetor com o contexto da hora t'])
 
-    d.topicos('Como resolvemos', [
+    d.topicos('Como Resolvemos', [
         'Carregar os dados e mapear os faltantes',
         'Dividir no tempo: treino, validação e teste, sem embaralhar',
         'Ajustar os modelos só no treino',
@@ -264,9 +290,12 @@ def main():
         ('t', 'Por quê: as entradas andam juntas (o MP2,5 de hoje e a média de 3 dias têm correlação 0,82). '
               'A penalidade deixa os coeficientes estáveis.'),
         ('t', 'O λ é escolhido automaticamente por validação.'),
-    ], tam_texto=22, tam_formula=26)
+    ], tam_texto=22, tam_formula=26,
+       legenda=['y: vetor com o alvo de cada dia', 'Z: matriz das entradas padronizadas (uma linha por dia)',
+                'β: coeficientes (com chapéu, os estimados)', 'λ: peso da penalidade',
+                '‖·‖²: soma dos quadrados', 'I: matriz identidade', 'ᵀ: transposta', '⁻¹: inversa'])
 
-    d.topicos('Programação genética', [
+    d.topicos('Programação Genética', [
         'Cada candidato é uma equação em forma de árvore [7]',
         '>operações: soma, produto, divisão, max, min, raiz, log, tanh',
         'Evolução por 40 gerações: seleção, cruzamento e mutação',
@@ -281,7 +310,7 @@ def main():
         'Como os dois erram de jeitos diferentes, a média é mais estável',
         'Competem como candidatos; a validação decide qual entra'])
 
-    d.topicos('Escolha do modelo', [
+    d.topicos('Escolha do Modelo', [
         'Desafio A: 8 janelas no tempo, sempre treinando com o passado',
         'Regra de 1 erro padrão: entre modelos empatados, fica o mais simples [11]',
         '>PG com todas as entradas: menor erro (6,73), mas empatada',
@@ -290,7 +319,7 @@ def main():
         'Regras fixadas antes de olhar o teste'], 20)
 
     # Resultados
-    d.tabela('Desafio A: resultados no teste',
+    d.tabela('Desafio A: Resultados no Teste',
              ['Modelo', 'R²', 'RMSE', 'MAPE'],
              [['Persistência (repete o valor de hoje)', '0,496', '8,73', '43,2%'],
               ['Ridge (sem vento), escolhida', '0,585', '7,93', '40,9%'],
@@ -301,14 +330,17 @@ def main():
              nota=['A Ridge supera a persistência; a PG que venceu a validação caiu no teste (sobreajuste).',
                    'Limitação: os picos do inverno seco de 2021 ficam subestimados.'])
 
-    d.matematica('Desafio A: equações encontradas', [
+    d.matematica('Desafio A: Equações Encontradas', [
         ('t', 'A PG devolve equações legíveis, simplificadas pelo SymPy. Duas execuções independentes chegaram a:'),
         ('m', r'\hat{y}_{t+1} = ' + eqs_pg_a[0]),
         ('t', 'Leitura: o MP2,5 de hoje e a tendência de alta aumentam a previsão; umidade e verão diminuem.'),
         ('t', 'A Ridge escolhida aponta na mesma direção: o MP2,5 de hoje é a entrada de maior peso.'),
-    ], tam_texto=20, tam_formula=22)
+    ], tam_texto=20, tam_formula=22,
+       legenda=['ŷₜ₊₁: previsão do MP2,5 de amanhã (µg/m³)', 'yₜ: MP2,5 de hoje', 'Δyₜ: variação de ontem para hoje',
+                'UR: umidade relativa do ar', 'cos φ: época do ano (1 em janeiro, verão; -1 em julho, inverno)',
+                'entradas padronizadas (média 0, desvio padrão 1)'])
 
-    d.tabela('Desafio B: resultados no teste',
+    d.tabela('Desafio B: Resultados no Teste',
              ['Poluente', 'Escolhido', 'R²', 'RMSE', 'RMSE da interpolação'],
              [['O₃', 'Média Ridge + PG', '0,932', '11,0', '19,1'],
               ['NO', 'Ridge', '0,746', '10,7', '20,2'],
@@ -320,8 +352,8 @@ def main():
              nota=['Em todos os poluentes o erro cai bastante em relação à interpolação linear.',
                    '324 horas vazias preenchidas; cada valor indica o método usado.'])
 
-    d.comparacao('Desafio B: o que aprendemos',
-                 ['Correções com sentido físico', '>O₃: a correção diminui com o NO, que consome ozônio',
+    d.comparacao('Desafio B: O Que Aprendemos',
+                 ['Sentido Físico', '>O₃: a correção diminui com o NO, que consome ozônio',
                   '>MP2,5: acompanha o MP10 e o CO, das mesmas fontes',
                   '>Outros poluentes da mesma hora são a melhor pista'],
                  ['Cuidados', '>NO: MAPE alto por causa dos zeros, mas R² de 0,75',
