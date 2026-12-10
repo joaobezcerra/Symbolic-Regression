@@ -2,93 +2,97 @@
 
 João Gabriel de Morais Bezerra e Breno Ortiz Nalin. LSNIA, Laboratório de Simulações Numéricas e Inteligência Artificial. 11 de dezembro de 2026.
 
-A apresentação tem no máximo 10 minutos. A parte principal de `Desafio_EV_PG.pdf` tem 13 slides de conteúdo mais as referências, e o roteiro soma cerca de 9 minutos e 30 segundos, o que deixa uma pequena folga. O João apresenta o problema e a base estatística (slides 1 a 6, cerca de 4 minutos e 20 segundos) e o Breno apresenta os métodos e os resultados (slides 7 a 13, cerca de 5 minutos e 10 segundos). A partir do slide 15 há um apêndice com 15 slides de apoio, que não são apresentados e servem só para as perguntas; o slide 15 lista cada um com o seu número. As falas abaixo são sugestões curtas, com cerca de 130 palavras por minuto; vale ensaiar com cronômetro pelo menos uma vez. Se o tempo apertar, o slide 11 pode ser resumido em uma frase.
+A apresentação tem 15 slides e no máximo 10 minutos; o roteiro soma cerca de 9 minutos e 40 segundos. O João apresenta o problema e os dois métodos (slides 1 a 7, cerca de 4 minutos e 40 segundos) e o Breno apresenta a combinação, a escolha do modelo e os resultados (slides 8 a 15, cerca de 5 minutos). Os slides foram enxugados para mostrar só o coração da solução, com apenas quatro equações: a formulação de cada desafio, a Ridge e a equação encontrada pela PG. As falas abaixo são sugestões curtas; vale ensaiar com cronômetro pelo menos uma vez. A numeração segue as páginas do PDF.
 
-## Parte 1: João (slides 1 a 6, cerca de 4 min 20 s)
+## Parte 1: João (slides 1 a 7, cerca de 4 min 40 s)
 
 ### Slide 1. Capa (20 s)
 
-Bom dia. Eu sou o João, este é o Breno, e somos do LSNIA. Vamos apresentar a nossa solução para os Desafios A e B: escrevemos os dois problemas em linguagem matemática, resolvemos com regressão Ridge e programação genética e mostramos as equações que os modelos encontraram.
+Bom dia. Eu sou o João, este é o Breno, e somos do LSNIA. Vamos apresentar a nossa solução para os Desafios A e B, em que combinamos regressão Ridge e programação genética para prever e reconstruir séries de poluentes.
 
 ### Slide 2. Os dois desafios (40 s)
 
-O Desafio A é prever o MP2,5 de amanhã usando só o que foi medido até hoje, em 1375 dias de 2018 a 2022, com 5,7% de faltantes e o vento ausente em blocos de até 55 dias. O Desafio B é preencher lacunas de até 6 horas em seis poluentes, em 1752 horas de 2024. O NO tem 271 zeros, o que vai pesar no MAPE.
+O Desafio A é prever o MP2,5 de amanhã usando só o que foi medido até hoje, em 1375 dias de 2018 a 2022, com 5,7% de faltantes e o vento ausente em blocos de até 55 dias. O Desafio B é preencher lacunas de até 6 horas em seis poluentes, em 1752 horas de 2024.
 
-### Slide 3. Formulação do Desafio A (45 s)
+### Slide 3. Desafio A: o problema (40 s)
 
-Escrevemos o problema como uma busca por uma função: o MP2,5 de amanhã é f das entradas de hoje mais um ruído. As entradas usam só o passado: o valor de hoje, médias de 3 e 7 dias, a variação de um dia, a umidade e a fase do ano em seno e cosseno. O objetivo é a f que erra menos fora da amostra.
+Tratamos o problema como a busca por uma função: o MP2,5 de amanhã é f das entradas de hoje mais um erro. As entradas vêm todas do passado: o MP2,5 de hoje, médias de 3 e 7 dias, a variação de um dia, a umidade e a época do ano. O objetivo é a f que erra menos em dias que o modelo nunca viu.
 
-### Slide 4. Formulação do Desafio B (45 s)
+### Slide 4. Desafio B: o problema (45 s)
 
-No B, o ponto de partida é a interpolação linear da lacuna, e o valor real é essa interpolação mais uma correção g, que depende da hora, do perfil horário e dos outros poluentes. Como não conhecemos o valor real nas lacunas, aprendemos g em lacunas artificiais: escondemos blocos de 2 a 6 horas que conhecemos e medimos o quanto conseguimos recuperar.
+No B partimos da interpolação linear da lacuna e aprendemos uma correção g, que usa a hora do dia, o perfil horário, os outros poluentes e a posição dentro da lacuna. Como não sabemos o valor real nas lacunas, escondemos blocos de 2 a 6 horas que já conhecemos e medimos o quanto conseguimos recuperar.
 
-### Slide 5. Modelo de regressão múltipla (50 s)
+### Slide 5. Como resolvemos (35 s)
 
-A forma mais simples de f é uma regressão linear múltipla, que escrevemos na notação da aula de MAE0229 do IME USP: y igual a Z beta mais o erro. A segunda matriz já traz os dados reais do treino, que são 1041 dias. Os mínimos quadrados levam às equações normais, Z transposta Z vezes b igual a Z transposta y, e a Ridge, que o Breno vai mostrar, é essa mesma equação com um termo a mais.
+Seguimos as etapas pedidas: carregar e mapear os faltantes, dividir no tempo sem embaralhar, ajustar só no treino, escolher na validação com uma regra fixada antes e avaliar no teste com R², RMSE e MAPE. Tudo roda em um único script, em cerca de dois minutos.
 
-### Slide 6. Multicolinearidade (60 s)
+### Slide 6. Regressão Ridge (50 s)
 
-O problema dessa regressão é que as entradas andam juntas. O MP2,5 de hoje e a média de 3 dias têm correlação de 0,817, e a variância de cada coeficiente fica multiplicada pelo fator 1 sobre 1 menos r ao quadrado, que aqui dá 3. O VIF dessas duas variáveis fica perto de 4. O sintoma é que a média de 3 dias sai com coeficiente negativo, mesmo tendo correlação positiva com o alvo: as duas dividem a mesma informação. É isso que motiva a Ridge. Passo para o Breno.
+O primeiro método é a Ridge: uma regressão linear com uma penalidade no tamanho dos coeficientes, que tem solução direta. Usamos porque as entradas andam juntas; o MP2,5 de hoje e a média de 3 dias têm correlação de 0,82, e sem a penalidade os coeficientes ficam instáveis. O peso da penalidade, o lambda, é escolhido automaticamente por validação.
 
-## Parte 2: Breno (slides 7 a 13, cerca de 5 min 10 s)
+### Slide 7. Programação genética (50 s)
 
-### Slide 7. Ridge (40 s)
+O segundo método é a programação genética. Cada candidato é uma equação em forma de árvore, montada com operações simples. Ao longo de 40 gerações, as melhores equações são selecionadas, cruzadas e mutadas, e equações grandes são penalizadas para que o resultado continue legível. A PG busca a forma da equação e os coeficientes saem por mínimos quadrados. A previsão final é a mediana de cinco execuções. Passo para o Breno.
 
-A Ridge soma ao erro quadrático uma penalidade lambda sobre o tamanho dos coeficientes. O SymPy calculou o gradiente, e igualando a zero chegamos à solução fechada: as mesmas equações normais com lambda vezes a identidade. Isso encolhe os coeficientes sem zerar, sobretudo nas direções afetadas pela multicolinearidade. O lambda é escolhido por validação deixa um de fora.
+## Parte 2: Breno (slides 8 a 15, cerca de 5 min)
 
-### Slide 8. Programação genética (50 s)
+### Slide 8. Ridge + PG (35 s)
 
-Na programação genética, cada indivíduo é uma equação em árvore, com operações como soma, divisão, max, raiz, log e tanh. A cada geração selecionamos por torneio, cruzamos subárvores, mutamos e mantemos os melhores. Pela escala linear, a PG procura só a forma da equação, e os coeficientes a e b saem por mínimos quadrados. A aptidão penaliza equações grandes, e a previsão final é a mediana de cinco sementes.
+A Ridge resolve bem a parte linear e a PG procura a parte não linear. Por isso também testamos a média das duas previsões: como os dois modelos erram de jeitos diferentes, a média tende a ser mais estável. As três opções competem, e a validação decide qual entra.
 
-### Slide 9. Regra de 1 erro padrão (50 s)
+### Slide 9. Escolha do modelo (50 s)
 
-Para escolher o modelo, dividimos o treino em 8 janelas cronológicas, sempre treinando só com o passado. A PG com todas as entradas teve o menor RMSE, 6,73, com erro padrão de 0,82, então o limite é 7,55. A Ridge sem vento, com 7,13, está dentro do limite e é mais simples, por isso foi a escolhida. A regra foi fixada antes de olhar o teste.
+No Desafio A, validamos em 8 janelas no tempo, sempre treinando com o passado. Usamos a regra de 1 erro padrão: entre modelos empatados, fica o mais simples. A PG com todas as entradas teve o menor erro, mas a diferença estava dentro do empate, então a escolhida foi a Ridge sem vento, mais simples. No B, um método complexo só entra se reduzir o erro em pelo menos 2%. As regras foram fixadas antes de olhar o teste.
 
 ### Slide 10. Desafio A: resultados (50 s)
 
-No teste, a Ridge teve R² de 0,585 e RMSE de 7,93, contra 0,496 e 8,73 da persistência, que repete o valor de hoje. E a regra se confirmou: a PG com todas as entradas, que venceu a validação, foi a pior entre os modelos treinados, porque sobreajustou à meteorologia. A limitação são os picos do inverno seco de 2021, que os modelos subestimam.
+No teste, a Ridge teve R² de 0,585 e RMSE de 7,93, contra 0,496 e 8,73 da persistência, que repete o valor de hoje. E a regra se confirmou: a PG com todas as entradas, que tinha vencido a validação, caiu no teste, um caso de sobreajuste. A limitação são os picos do inverno seco de 2021, que ficam subestimados.
 
-### Slide 11. Equações obtidas (40 s)
+### Slide 11. Equações encontradas (40 s)
 
-Este é o diferencial da PG: as equações. Duas sementes independentes chegaram sozinhas à mesma equação, quase linear, e com os mesmos sinais da Ridge: o passado e a tendência aumentam a previsão, a umidade e o verão diminuem.
+Este é o diferencial da PG: a equação. Duas execuções independentes chegaram sozinhas a esta mesma equação, simplificada pelo SymPy. A leitura é direta: o MP2,5 de hoje e a tendência de alta aumentam a previsão; umidade e verão diminuem. A Ridge aponta na mesma direção.
 
 ### Slide 12. Desafio B: resultados (50 s)
 
-No B, em todos os poluentes o erro cai bastante em relação à interpolação linear; no O₃, o RMSE cai de 19,1 para 11,0, com R² de 0,932. A média da Ridge com a PG foi a melhor em O₃, MP2,5 e MP10, e a Ridge nos outros três. O MAPE alto do NO vem dos zeros, mas o R² de 0,746 mostra que a reconstrução é útil. Ao todo preenchemos 324 horas.
+No B, em todos os poluentes o erro cai bastante em relação à interpolação linear; no O₃, o RMSE cai de 19,1 para 11,0, com R² de 0,932. A média Ridge mais PG foi escolhida para O₃, MP2,5 e MP10, e a Ridge para os outros três. Ao todo preenchemos 324 horas.
 
-### Slide 13. Conclusões (30 s)
+### Slide 13. Desafio B: o que aprendemos (40 s)
 
-Escrevemos os dois desafios como uma busca por funções com erro mínimo. A Ridge resolve a parte linear com solução fechada e a PG encontra a forma da equação de modo legível. O próximo passo é tratar os picos do inverno seco. O código está no GitHub e as referências estão no slide seguinte. Obrigado.
+As correções têm sentido físico: a do O₃ diminui com o NO, que consome ozônio, e a do MP2,5 acompanha o MP10 e o CO, que vêm das mesmas fontes. O NO tem MAPE alto por causa dos zeros, mas o R² de 0,75 mostra que a reconstrução é útil.
+
+### Slides 14 e 15. Conclusões e referências (30 s)
+
+Os dois desafios viraram uma busca pela função que erra menos. A Ridge dá uma solução direta e estável, e a PG entrega equações legíveis. No A a Ridge venceu e a PG redescobriu a mesma relação; no B a média das duas foi a melhor em três poluentes. O próximo passo é prever melhor os picos do inverno seco. O código está no GitHub e as referências no último slide. Obrigado.
 
 ## Perguntas prováveis e respostas
 
-O número entre parênteses no fim de cada resposta indica o slide que pode ser aberto para apoiar a resposta.
+Os slides não mostram os detalhes matemáticos; as respostas abaixo servem para responder de forma oral, curta e segura, sem abrir novas frentes.
 
-**Por que programação genética e não uma rede neural ou XGBoost?** Temos cerca de mil dias de treino no Desafio A, o que é pouco para modelos com muitos parâmetros, e o objetivo também era entender o fenômeno. A PG devolve uma equação que pode ser lida, simplificada pelo SymPy e comparada com a Ridge; foi assim que vimos que duas sementes chegaram à mesma relação e que as correções do B têm sentido físico. (11 e 30)
+**Por que programação genética e não uma rede neural ou XGBoost?** Temos cerca de mil dias de treino no Desafio A, o que é pouco para modelos com muitos parâmetros, e o objetivo também era entender o fenômeno. A PG devolve uma equação que pode ser lida, simplificada pelo SymPy e comparada com a Ridge; foi assim que vimos que duas sementes chegaram à mesma relação e que as correções do B têm sentido físico.
 
-**Se a PG com todas as entradas teve o menor erro na validação, por que não foi escolhida?** Porque a diferença estava dentro do ruído da própria validação: o erro padrão entre as janelas era de cerca de 0,8, maior que a vantagem dela. A regra de 1 erro padrão manda escolher o modelo mais simples nesse caso. O teste confirmou: ela caiu de primeira na validação para a pior entre os modelos treinados. (9 e 10)
+**Se a PG com todas as entradas teve o menor erro na validação, por que não foi escolhida?** Porque a diferença estava dentro do ruído da própria validação: o erro padrão entre as janelas era de cerca de 0,8, maior que a vantagem dela. A regra de 1 erro padrão manda escolher o modelo mais simples nesse caso. O teste confirmou: ela caiu de primeira na validação para a pior entre os modelos treinados.
 
-**Por que não usar validação cruzada comum, com embaralhamento?** Em série temporal, embaralhar coloca dias futuros no treino e dias passados na validação, e o modelo aprende com o futuro. Isso dá um erro otimista. As janelas expansivas sempre treinam só com o passado, como acontece na previsão real. (9)
+**Por que não usar validação cruzada comum, com embaralhamento?** Em série temporal, embaralhar coloca dias futuros no treino e dias passados na validação, e o modelo aprende com o futuro. Isso dá um erro otimista. As janelas expansivas sempre treinam só com o passado, como acontece na previsão real.
 
-**Como vocês garantem que não usaram informação do futuro?** No A todas as entradas são deslocadas um dia, então a previsão de amanhã só usa o que existia hoje. A escolha do modelo foi feita antes de olhar o teste. No B o modelo é treinado nas primeiras 1152 horas e avaliado em horas posteriores. (3 e 29)
+**Como vocês garantem que não usaram informação do futuro?** No A todas as entradas são deslocadas um dia, então a previsão de amanhã só usa o que existia hoje. A escolha do modelo foi feita antes de olhar o teste. No B o modelo é treinado nas primeiras 1152 horas e avaliado em horas posteriores.
 
-**Por que o R² do teste do Desafio A não passa de 0,6?** O período de teste inclui o inverno seco de 2021, que é muito diferente do resto da série, e concentra quase todos os picos. Nos dias fora desse período o erro é bem menor. Os picos provavelmente dependem de fatores que não estão nas entradas, como queimadas e inversões térmicas. (28)
+**Por que o R² do teste do Desafio A não passa de 0,6?** O período de teste inclui o inverno seco de 2021, que é muito diferente do resto da série, e concentra quase todos os picos. Nos dias fora desse período o erro é bem menor. Os picos provavelmente dependem de fatores que não estão nas entradas, como queimadas e inversões térmicas.
 
-**O MAPE de 134% do NO não indica que o modelo é ruim?** Não necessariamente. O NO tem muitos zeros e valores próximos de zero, e qualquer erro pequeno vira um percentual enorme. O R² de 0,746 e o RMSE bem menor que o da interpolação mostram que a reconstrução funciona. (12 e 16)
+**O MAPE de 134% do NO não indica que o modelo é ruim?** Não necessariamente. O NO tem muitos zeros e valores próximos de zero, e qualquer erro pequeno vira um percentual enorme. O R² de 0,746 e o RMSE bem menor que o da interpolação mostram que a reconstrução funciona.
 
-**Por que a média de 3 dias tem coeficiente negativo?** É efeito da multicolinearidade: ela tem correlação de 0,817 com o MP2,5 de hoje, e os dois coeficientes dividem a mesma informação. O sinal individual deixa de ter interpretação direta; o que importa é o efeito conjunto. (6 e 22)
+**Por que a média de 3 dias tem coeficiente negativo?** É efeito da multicolinearidade: ela tem correlação de 0,817 com o MP2,5 de hoje, e os dois coeficientes dividem a mesma informação. O sinal individual deixa de ter interpretação direta; o que importa é o efeito conjunto.
 
-**Se há multicolinearidade, por que a Ridge escolheu um λ pequeno?** O VIF fica perto de 4, o que é uma multicolinearidade moderada; costuma preocupar acima de 5 ou 10. A validação deixa um de fora escolheu o λ que minimiza o erro de previsão, e com esse nível de correlação um encolhimento pequeno já é suficiente. (25)
+**Se há multicolinearidade, por que a Ridge escolheu um λ pequeno?** O VIF fica perto de 4, o que é uma multicolinearidade moderada; costuma preocupar acima de 5 ou 10. A validação deixa um de fora escolheu o λ que minimiza o erro de previsão, e com esse nível de correlação um encolhimento pequeno já é suficiente.
 
-**As condições de Gauss-Markov falharam. Isso invalida a regressão?** Não. A heterocedasticidade e as caudas pesadas não tornam os coeficientes viesados; elas afetam os erros padrão e os testes. Por isso não escolhemos o modelo por testes t, e sim pelo erro de previsão em janelas fora da amostra. (23)
+**As condições de Gauss-Markov falharam. Isso invalida a regressão?** Não. A heterocedasticidade e as caudas pesadas não tornam os coeficientes viesados; elas afetam os erros padrão e os testes. Por isso não escolhemos o modelo por testes t, e sim pelo erro de previsão em janelas fora da amostra.
 
-**Como vocês sabem que o preenchimento do Desafio B está certo, se o valor real é desconhecido?** Medimos o erro em lacunas artificiais: escondemos valores conhecidos com o mesmo tamanho das lacunas reais, reconstruímos e comparamos. Repetimos isso 20 vezes por período, e os números do teste vêm de horas que o modelo nunca viu. (29)
+**Como vocês sabem que o preenchimento do Desafio B está certo, se o valor real é desconhecido?** Medimos o erro em lacunas artificiais: escondemos valores conhecidos com o mesmo tamanho das lacunas reais, reconstruímos e comparamos. Repetimos isso 20 vezes por período, e os números do teste vêm de horas que o modelo nunca viu.
 
-**A PG é reprodutível?** Sim. As sementes são fixas e a previsão final é a mediana de cinco sementes, o que também reduz a variação entre execuções. Rodar o script de novo gera os mesmos números. (8)
+**A PG é reprodutível?** Sim. As sementes são fixas e a previsão final é a mediana de cinco sementes, o que também reduz a variação entre execuções. Rodar o script de novo gera os mesmos números.
 
-**Como trataram o vento faltante?** O vento falta em blocos longos, de até 55 dias. Os modelos principais não usam vento, e quando alguma entrada falta, a Ridge imputa a mediana do treino. A PG com todas as entradas, que usava o vento, foi justamente a que sobreajustou. (10)
+**Como trataram o vento faltante?** O vento falta em blocos longos, de até 55 dias. Os modelos principais não usam vento, e quando alguma entrada falta, a Ridge imputa a mediana do treino. A PG com todas as entradas, que usava o vento, foi justamente a que sobreajustou.
 
-**Por que média simples e não uma combinação ponderada?** Pesos estimados exigiriam mais dados de validação e poderiam sobreajustar. A média simples é robusta e já reduz a variância quando os erros dos dois modelos não são iguais, o que vimos no MP2,5 e no MP10. (27)
+**Por que média simples e não uma combinação ponderada?** Pesos estimados exigiriam mais dados de validação e poderiam sobreajustar. A média simples é robusta e já reduz a variância quando os erros dos dois modelos não são iguais, o que vimos no MP2,5 e no MP10.
 
 **O que vocês fariam com mais tempo?** Modelar os picos diretamente: transformar o alvo com logaritmo, usar regressão por quantis ou incluir variáveis de queimadas e de estabilidade atmosférica. No B, testar lacunas mais longas.
 
