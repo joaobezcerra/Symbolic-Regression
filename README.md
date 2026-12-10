@@ -1,5 +1,7 @@
 # Desafio EV: previsão de MP2,5 (A) e reconstrução de lacunas (B) com programação genética
 
+Trabalho de João Gabriel de Morais Bezerra e Breno Ortiz Nalin, desenvolvido no LSNIA (Laboratório de Simulações Numéricas e Inteligência Artificial). A apresentação de 11 de dezembro de 2026 está em `apresentacao/` (PPTX no tema Fake Beamer e PDF).
+
 Este repositório aprimora os notebooks originais (`originais/DesafioA.ipynb` e `originais/DesafioB.ipynb`) com **programação genética (PG)** na forma de regressão simbólica. O código é único e resolve os dois desafios de ponta a ponta: `python desafio_pg.py` carrega os dados de `dados/`, explora as séries e os faltantes, divide cronologicamente em treino, validação e teste, ajusta os modelos só no treino, avalia com R², RMSE e MAPE e grava tudo em `resultados/` (`resultados.md` com as tabelas, `A_previsoes_teste.csv`, `B_metricas_teste.csv`, `B_poluentes_reconstruidos.csv` e o log). A execução leva cerca de 2 minutos e depende só de NumPy e Pandas. Cada etapa é uma função própria (`carregar_a`, `validar_a`, `escolher_a`, `testar_a` e as equivalentes do B), o que facilita explicar e reutilizar o código passo a passo.
 
 ## O motor de programação genética
