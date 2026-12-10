@@ -1,106 +1,110 @@
 
 A.1 Séries e faltantes
-1375 dias de 2018-07-17 a 2022-04-21; passo temporal: {'1 d': 1374}. MP2,5 medido em 1297 dias. Teste (20% finais) a partir de 2021-07-21.
-           faltantes  % faltante  maior lacuna (dias)   média  desvio     mín      máx
-coluna                                                                                
-mp25              78        5.67                   15   18.42   11.09    3.21    79.54
-temp               0        0.00                    0   20.63    3.32    8.23    30.97
-ur                 0        0.00                    0   68.33   10.25   30.96    91.08
-pres               0        0.00                    0  927.02    3.36  917.56   938.25
-vel_vento        106        7.71                   55    1.81    0.62    0.08     4.19
-dir_vento        106        7.71                   55  167.49   94.17    0.40   359.69
-rad                0        0.00                    0  743.65  262.99   68.05  1321.29
-chuva              0        0.00                    0    0.18    0.46    0.00     5.93
-alt_cl             0        0.00                    0  517.42  131.53  153.68   995.07
-  validação Persistência: 0.0s
-  validação Ridge (sem vento): 0.0s
-  validação PG (sem vento): 7.3s
-  validação PG (memória 7d): 7.6s
-  validação PG (todas as entradas): 8.1s
-  validação Ridge + PG no resíduo: 6.1s
+1375 dias de 2018-07-17 a 2022-04-21; intervalo entre registros (h): [24]. MP2,5 medido em 1297 dias. Teste (20% finais) a partir de 2021-07-21.
+           faltantes  % faltante  maior lacuna (dias)  zeros   média  desvio     mín      máx
+mp25              78        5.67                   15      0   18.42   11.09    3.21    79.54
+temp               0        0.00                    0      0   20.63    3.32    8.23    30.97
+ur                 0        0.00                    0      0   68.33   10.25   30.96    91.08
+pres               0        0.00                    0      0  927.02    3.36  917.56   938.25
+vel_vento        106        7.71                   55      0    1.81    0.62    0.08     4.19
+dir_vento        106        7.71                   55      0  167.49   94.17    0.40   359.69
+rad                0        0.00                    0      0  743.65  262.99   68.05  1321.29
+chuva              0        0.00                    0    773    0.18    0.46    0.00     5.93
+alt_cl             0        0.00                    0      0  517.42  131.53  153.68   995.07
 
-A.2 Validação cronológica (média de 4 janelas do desenvolvimento)
-Escolhido na validação, antes do teste: **PG (todas as entradas)**.
-                           R²   RMSE  MAPE (%)
-modelo                                        
-PG (todas as entradas)  0.401  6.972    38.400
-PG (memória 7d)         0.388  7.141    40.805
-Ridge (sem vento)       0.353  7.288    41.583
-Ridge + PG no resíduo   0.352  7.288    39.909
-PG (sem vento)          0.346  7.329    41.886
-Persistência            0.188  8.240    42.231
+A.2 Validação cronológica (média de 8 janelas, modelos do mais simples ao mais complexo)
+Regra de 1 erro padrão: o mais simples com RMSE médio até 7.547. Escolhido antes do teste: **Ridge (sem vento)**.
+                                  R²   RMSE  EP RMSE  MAPE (%)
+modelo                                                        
+Persistência                   0.162  7.975    1.145    42.077
+Ridge (sem vento)              0.312  7.127    0.911    41.406
+PG (sem vento)                 0.325  7.118    0.949    41.788
+PG (memória 7d)                0.349  6.962    0.927    41.037
+Média Ridge + PG (memória 7d)  0.344  6.988    0.923    40.780
+PG (todas as entradas)         0.370  6.729    0.819    37.082
 
-A.3 Teste final (20% finais, só dias com MP2,5 medido)
-                            n     R²   RMSE  MAPE (%) escolhido
-modelo                                                         
-Persistência            247.0  0.496  8.734    43.178          
-Ridge (sem vento)       247.0  0.585  7.925    40.867          
-PG (sem vento)          247.0  0.557  8.186    42.200          
-PG (memória 7d)         247.0  0.569  8.072    41.166          
-PG (todas as entradas)  247.0  0.533  8.399    39.886       sim
-Ridge + PG no resíduo   247.0  0.589  7.887    40.396          
+A.3 RMSE por janela de validação
+modelo      Persistência  Ridge (sem vento)  PG (sem vento)  PG (memória 7d)  Média Ridge + PG (memória 7d)  PG (todas as entradas)
+janela                                                                                                                             
+2019-11-29          5.81               4.90            4.86             4.68                           4.58                    5.17
+2020-02-12          4.55               5.02            4.74             4.86                           4.92                    4.04
+2020-04-27         10.00               8.64            8.64             8.63                           8.56                    7.31
+2020-07-11         12.80              11.42           11.47            11.23                          11.27                   10.12
+2020-09-24          8.72               7.19            7.38             6.91                           7.03                    7.02
+2020-12-08          4.43               4.20            3.93             4.10                           4.13                    4.53
+2021-02-21          5.98               5.97            6.12             5.60                           5.76                    5.73
+2021-05-07         11.51               9.68            9.80             9.69                           9.65                    9.90
 
-A.4 Programas evoluídos (PG, 5 sementes; previsão = mediana)
-- (aptidão 0.472, 15 nós) `MP2,5(amanhã) = 15.07 + 3.925 * max((((cos_dir + sen_dir) - vel_vento) + (ultimo_mp25 - (cos_ano - rad))), (media_7d + delta_1d))`
-- (aptidão 0.473, 16 nós) `MP2,5(amanhã) = 25.39 + -3.655 * (((max(cos_ano, ur) - ultimo_mp25) - min(tanh(delta_1d), cos_dir)) - min(min(sen_dir, cos_dir), media_3d))`
-- (aptidão 0.576, 1 nós) `MP2,5(amanhã) = 18.62 + 7.031 * ultimo_mp25`
-- (aptidão 0.527, 11 nós) `MP2,5(amanhã) = 18.62 + -2.585 * (ur + ((pres / -1.58) + (alt_cl + (ultimo_mp25 / -0.541))))`
-- (aptidão 0.485, 13 nós) `MP2,5(amanhã) = 20.67 + 3.537 * ((max(sen_dir, delta_1d) + min(media_3d, cos_dir)) + (min(pres, cos_dir) + ultimo_mp25))`
+A.4 Teste final (20% finais, só dias com MP2,5 medido)
+Pico = dia com MP2,5 de pelo menos 33.1 µg/m³ (percentil 90 do treino).
+                                   n     R²   RMSE  MAPE (%)  RMSE picos  viés picos escolhido
+modelo                                                                                        
+Persistência                   247.0  0.496  8.734    43.178      15.525      -5.621          
+Ridge (sem vento)              247.0  0.585  7.925    40.867      18.494     -15.115       sim
+PG (sem vento)                 247.0  0.557  8.186    42.200      20.071     -16.624          
+PG (memória 7d)                247.0  0.569  8.072    41.166      19.754     -16.257          
+Média Ridge + PG (memória 7d)  247.0  0.580  7.967    40.794      19.107     -15.686          
+PG (todas as entradas)         247.0  0.533  8.399    39.886      21.408     -18.474          
+
+A.5 Equações (Ridge e os 5 programas da PG; entradas padronizadas)
+- `Ridge (sem vento): MP2,5(amanhã) = 18.62 +6.21*z(ultimo_mp25) -1.82*z(media_3d) -0.0202*z(idade_leitura) -2.04*z(ur) -0.731*z(sen_ano) -2.17*z(cos_ano)`
+- `PG semente 0 (9 nós): MP2,5(amanhã) = 18.62 + 2.042 * (delta_1d - (cos_ano - (ultimo_mp25 + (ultimo_mp25 - ur))))`
+- `PG semente 1 (7 nós): MP2,5(amanhã) = 18.62 + -2.569 * (ur - (ultimo_mp25 + (media_7d + delta_1d)))`
+- `PG semente 2 (3 nós): MP2,5(amanhã) = 18.65 + -0.9203 * (ultimo_mp25 / idade_leitura)`
+- `PG semente 3 (9 nós): MP2,5(amanhã) = 18.62 + -2.042 * ((((cos_ano + ur) - delta_1d) - ultimo_mp25) - ultimo_mp25)`
+- `PG semente 4 (9 nós): MP2,5(amanhã) = 16.95 + 2.87 * (ultimo_mp25 + max(ultimo_mp25, (ultimo_mp25 + (delta_1d - cos_ano))))`
 
 B.1 Séries e faltantes
-1752 horas de 2024-06-11 00:00:00 a 2024-08-22 23:00:00; passo: {'1 h': 1751}. Treino até a hora 1152, validação da hora 1152 à 1392 e teste da hora 1392 ao fim.
-          faltantes  % faltante  maior lacuna (h)  zeros   média  desvio
-poluente                                                                
-o3               54        3.08                 6      0   36.90   35.30
-no               54        3.08                 5    271   16.55   21.98
-no2              54        3.08                 5      0   30.56   18.41
-mp25             53        3.03                 6      3   24.45   17.25
-mp10             55        3.14                 6      0   80.68   54.43
-co               54        3.08                 6     18  601.20  375.11
-  validação B: 5.8s
+1752 horas de 2024-06-11 00:00:00 a 2024-08-22 23:00:00; intervalo entre registros (h): [1]. Treino até a hora 1152, validação da hora 1152 à 1392 e teste da hora 1392 ao fim.
+      faltantes  % faltante  maior lacuna (h)  zeros   média  desvio  mín     máx
+o3           54        3.08                 6      0   36.90   35.30  5.0   153.0
+no           54        3.08                 5    271   16.55   21.98  0.0   171.0
+no2          54        3.08                 5      0   30.56   18.41  3.0   109.0
+mp25         53        3.03                 6      3   24.45   17.25  0.0   204.0
+mp10         55        3.14                 6      0   80.68   54.43  3.0   389.0
+co           54        3.08                 6     18  601.20  375.11  0.0  2864.0
 
 B.2 Validação (RMSE nas horas escondidas; complexo só entra se ganhar 2% ou mais)
-          RMSE Perfil  RMSE Linear  RMSE Ridge  RMSE PG  ganho vs simples (%) escolhido
-poluente                                                                               
-o3             21.090       11.442       8.826    6.931                39.422        PG
-no             19.464       19.732      13.648   14.974                29.879     Ridge
-no2            14.520        9.986       6.348    7.002                36.435     Ridge
-mp25           11.855       10.149       8.480    8.477                16.478        PG
-mp10           44.843       34.849      28.210   27.537                20.982        PG
-co            382.263      326.108     191.790  220.694                41.188     Ridge
-  teste B: 5.5s
+           Perfil   Linear    Ridge       PG  Média Ridge + PG  ganho (%)         escolhido
+poluente                                                                                   
+o3         21.090   11.442    8.826    6.931             6.811     40.475  Média Ridge + PG
+no         19.464   19.732   13.648   14.974            14.218     29.879             Ridge
+no2        14.520    9.986    6.348    7.002             6.542     36.435             Ridge
+mp25       11.855   10.149    8.480    8.477             7.900     22.163  Média Ridge + PG
+mp10       44.843   34.849   28.210   27.537            27.511     21.056  Média Ridge + PG
+co        382.263  326.108  191.790  220.694           204.110     41.188             Ridge
 
 B.3 Teste final, R²
-método    Linear     PG  Perfil  Ridge escolhido
-poluente                                        
-o3         0.796  0.936   0.791  0.919        PG
-no         0.092  0.763   0.587  0.746     Ridge
-no2        0.496  0.774   0.560  0.830     Ridge
-mp25       0.731  0.805   0.130  0.814        PG
-mp10       0.786  0.832   0.030  0.847        PG
-co         0.216  0.818   0.604  0.831     Ridge
+método    Perfil  Linear  Ridge     PG  Média Ridge + PG         escolhido
+poluente                                                                  
+o3         0.791   0.796  0.919  0.936             0.932  Média Ridge + PG
+no         0.587   0.092  0.746  0.763             0.765             Ridge
+no2        0.560   0.496  0.830  0.774             0.809             Ridge
+mp25       0.130   0.731  0.814  0.805             0.814  Média Ridge + PG
+mp10       0.030   0.786  0.847  0.832             0.843  Média Ridge + PG
+co         0.604   0.216  0.831  0.818             0.837             Ridge
 
 B.3 Teste final, RMSE
-método     Linear       PG   Perfil    Ridge escolhido
-poluente                                              
-o3         19.122   10.685   19.374   12.024        PG
-no         20.203   10.319   13.620   10.696     Ridge
-no2        16.919   11.334   15.802    9.823     Ridge
-mp25       10.098    8.606   18.167    8.396        PG
-mp10       37.586   33.246   79.978   31.711        PG
-co        342.174  164.913  243.168  158.974     Ridge
+método     Perfil   Linear    Ridge       PG  Média Ridge + PG         escolhido
+poluente                                                                        
+o3         19.374   19.122   12.024   10.685            11.040  Média Ridge + PG
+no         13.620   20.203   10.696   10.319            10.280             Ridge
+no2        15.802   16.919    9.823   11.334            10.423             Ridge
+mp25       18.167   10.098    8.396    8.606             8.403  Média Ridge + PG
+mp10       79.978   37.586   31.711   33.246            32.144  Média Ridge + PG
+co        243.168  342.174  158.974  164.913           156.200             Ridge
 
 B.3 Teste final, MAPE (%)
-método     Linear       PG   Perfil    Ridge escolhido
-poluente                                              
-o3         90.940   30.319   54.821   47.200        PG
-no        218.778  110.416  157.733  134.147     Ridge
-no2        52.486   30.148   40.671   26.373     Ridge
-mp25       37.287   29.256   82.120   28.245        PG
-mp10       32.920   24.123  142.364   30.353        PG
-co         57.202   31.072   40.207   31.682     Ridge
+método     Perfil   Linear    Ridge       PG  Média Ridge + PG         escolhido
+poluente                                                                        
+o3         54.821   90.940   47.200   30.319            35.183  Média Ridge + PG
+no        157.733  218.778  134.147  110.416           118.320             Ridge
+no2        40.671   52.486   26.373   30.148            26.809             Ridge
+mp25       82.120   37.287   28.245   29.256            28.077  Média Ridge + PG
+mp10      142.364   32.920   30.353   24.123            23.813  Média Ridge + PG
+co         40.207   57.202   31.682   31.072            30.587             Ridge
 
-B.4 Programas evoluídos (1ª semente; correção somada à interpolação linear)
+B.4 Série completa e programas evoluídos (1ª semente; correção somada à interpolação linear)
 324 valores preenchidos; faltantes restantes: 0.
 
 - o3: `correção = -2.459 + 9.03 * (((perfil - linear) - tanh(no)) - (tanh(linear) - perfil))`
@@ -110,4 +114,4 @@ B.4 Programas evoluídos (1ª semente; correção somada à interpolação linea
 - mp10: `correção = -26.1 + 57.04 * max(min(co, mp25), max(0.32, min(perfil, mp25)))`
 - co: `correção = -49.45 + -102.4 * ((linear - no) - (perfil - (linear - no2)))`
 
-Tempo total: 54s. Saídas em resultados/
+Tempo total: 87s. Saídas em resultados/

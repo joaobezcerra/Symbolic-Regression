@@ -1,6 +1,7 @@
 # Desafios A e B com programação genética (PG).
-# Uso: python desafio_pg.py  (só NumPy e Pandas; cerca de 1 min)
+# Uso: python desafio_pg.py  (só NumPy e Pandas; cerca de 2 min)
 # Etapas: carregar, explorar, dividir, ajustar no treino, avaliar (R², RMSE, MAPE).
+# O notebook Desafio_PG.ipynb chama as mesmas funções, etapa por etapa.
 from pathlib import Path
 from time import perf_counter
 
@@ -37,6 +38,21 @@ def maior_lacuna(falta):
     if not falta.any():
         return 0
     return int(falta.groupby((~falta).cumsum()).sum().max())
+
+
+# Faltantes, maior lacuna, zeros e estatísticas de cada coluna
+def resumo(df, unidade):
+    return pd.DataFrame({'faltantes': df.isna().sum(),
+                         '% faltante': 100 * df.isna().mean(),
+                         f'maior lacuna ({unidade})': df.isna().apply(maior_lacuna),
+                         'zeros': (df == 0).sum(),
+                         'média': df.mean(), 'desvio': df.std(),
+                         'mín': df.min(), 'máx': df.max()})
+
+
+# Intervalos distintos entre registros, em horas (um só valor = série regular)
+def intervalos_h(index):
+    return sorted({int(t.total_seconds() // 3600) for t in index.to_series().diff().dropna()})
 
 
 # Tabela em markdown para o relatório
@@ -96,6 +112,11 @@ class Ridge:
         X = np.where(np.isnan(np.asarray(X, float)), self.med, X)
         return self.b0 + ((X - self.mu) / self.sd) @ self.w
 
+    # Equação com as entradas padronizadas z
+    def expressao(self, nomes):
+        termos = ' '.join(f'{w:+.3g}*z({n})' for w, n in zip(self.w, nomes))
+        return f'{self.b0:.4g} {termos}'
+
 
 # Desafio A: MP2,5 de amanhã
 
@@ -103,9 +124,16 @@ SEM_VENTO = ['ultimo_mp25', 'media_3d', 'idade_leitura', 'ur', 'sen_ano', 'cos_a
 MEMORIA = SEM_VENTO + ['media_7d', 'delta_1d']
 TODAS = MEMORIA + ['vel_vento', 'sen_dir', 'cos_dir', 'temp', 'pres', 'rad', 'chuva', 'alt_cl']
 COLUNAS_PG = {'PG (sem vento)': SEM_VENTO, 'PG (memória 7d)': MEMORIA, 'PG (todas as entradas)': TODAS}
+# Do mais simples ao mais complexo (ordem usada na regra de escolha)
 MODELOS_A = ['Persistência', 'Ridge (sem vento)', 'PG (sem vento)', 'PG (memória 7d)',
-             'PG (todas as entradas)', 'Ridge + PG no resíduo']
+             'Média Ridge + PG (memória 7d)', 'PG (todas as entradas)']
 PG_A = dict(populacao=500, geracoes=40, prof_max=5, parcimonia=2e-3)
+N_JANELAS = 8
+
+
+def carregar_a():
+    c = pd.read_csv(DADOS / 'pm25_diário.csv', parse_dates=['data'], index_col='data')
+    return c[['mp25', 'temp', 'ur', 'pres', 'vel_vento', 'dir_vento', 'rad', 'chuva', 'alt_cl']]
 
 
 # Entradas do dia seguinte: tudo deslocado 1 dia (só passado)
@@ -152,83 +180,118 @@ def treinar_a(nome, x, y):
         pg = ConjuntoPG(n=5, nomes=cols, **PG_A).fit(x[cols].to_numpy(), y.to_numpy())
         return lambda novo: np.maximum(0, pg.predict(novo[cols].to_numpy()))
 
-    # Híbrido: Ridge + PG treinada no resíduo da Ridge
-    ridge = Ridge().fit(x[SEM_VENTO].to_numpy(), y.to_numpy())
-    residuo = y.to_numpy() - ridge.predict(x[SEM_VENTO].to_numpy())
-    pg = ConjuntoPG(n=5, nomes=MEMORIA, **{**PG_A, 'parcimonia': 5e-3}).fit(x[MEMORIA].to_numpy(), residuo)
-    return lambda novo: np.maximum(0, ridge.predict(novo[SEM_VENTO].to_numpy())
-                                   + pg.predict(novo[MEMORIA].to_numpy()))
+    # Média das previsões da Ridge e da PG (memória 7d)
+    ridge = treinar_a('Ridge (sem vento)', x, y)
+    pg = treinar_a('PG (memória 7d)', x, y)
+    return lambda novo: (ridge(novo) + pg(novo)) / 2
+
+
+# Janelas cronológicas dentro dos 80% iniciais
+def janelas_a(corte):
+    bordas = np.linspace(500, corte, N_JANELAS + 1, dtype=int)
+    return list(zip(bordas[:-1], bordas[1:]))
+
+
+# Treina com tudo antes de cada janela e avalia na janela
+def validar_a(X, y, corte):
+    linhas = []
+    for nome in MODELOS_A:
+        for i, j in janelas_a(corte):
+            ok = y.iloc[:i].notna()
+            prever = treinar_a(nome, X.iloc[:i][ok], y.iloc[:i][ok])
+            linhas.append({'modelo': nome, 'janela': str(y.index[i].date()),
+                           **metricas(y.iloc[i:j], prever(X.iloc[i:j]))})
+    return pd.DataFrame(linhas)
+
+
+# Regra de 1 erro padrão: o modelo mais simples com RMSE até o melhor + 1 EP
+def escolher_a(cv):
+    val = cv.groupby('modelo', sort=False).agg(**{
+        'R²': ('R²', 'mean'), 'RMSE': ('RMSE', 'mean'),
+        'EP RMSE': ('RMSE', 'sem'), 'MAPE (%)': ('MAPE (%)', 'mean')})
+    melhor = val['RMSE'].idxmin()
+    limite = val.loc[melhor, 'RMSE'] + val.loc[melhor, 'EP RMSE']
+    escolhido = next(m for m in MODELOS_A if val.loc[m, 'RMSE'] <= limite)
+    return val, escolhido, limite
+
+
+# Treina com os 80% iniciais e avalia nos 20% finais (geral e nos picos)
+def testar_a(X, y, corte, escolhido):
+    ok = y.iloc[:corte].notna()
+    x_treino, y_treino = X.iloc[:corte][ok], y.iloc[:corte][ok]
+    p90 = y_treino.quantile(0.9)
+    prev = pd.DataFrame({'observado': y.iloc[corte:]})
+    pico = prev['observado'] >= p90
+    linhas = {}
+    for nome in MODELOS_A:
+        prev[nome] = treinar_a(nome, x_treino, y_treino)(X.iloc[corte:])
+        erro = prev[nome] - prev['observado']
+        linhas[nome] = {**metricas(prev['observado'], prev[nome]),
+                        'RMSE picos': np.sqrt(np.mean(erro[pico]**2)),
+                        'viés picos': erro[pico].mean()}
+    teste = pd.DataFrame(linhas).T
+    teste['escolhido'] = np.where(teste.index == escolhido, 'sim', '')
+    teste.index.name = 'modelo'
+    return teste, prev, p90
+
+
+# Equações da Ridge e dos programas da PG (memória 7d), treinados nos 80% iniciais
+def equacoes_a(X, y, corte):
+    ok = y.iloc[:corte].notna()
+    x, alvo = X.iloc[:corte][ok], y.iloc[:corte][ok].to_numpy()
+    ridge = Ridge().fit(x[SEM_VENTO].to_numpy(), alvo)
+    pg = ConjuntoPG(n=5, nomes=MEMORIA, **PG_A).fit(x[MEMORIA].to_numpy(), alvo)
+    linhas = [f'Ridge (sem vento): MP2,5(amanhã) = {ridge.expressao(SEM_VENTO)}']
+    linhas += [f'PG semente {s} ({n} nós): MP2,5(amanhã) = {e}'
+               for s, (_, n, e) in enumerate(pg.expressoes())]
+    return linhas
 
 
 def desafio_a():
     RELATORIO.append('\n## Desafio A: previsão diária de MP2,5 (D+1)\n')
 
     # 1. Carregar
-    c = pd.read_csv(DADOS / 'pm25_diário.csv', parse_dates=['data'], index_col='data')
-    c = c[['mp25', 'temp', 'ur', 'pres', 'vel_vento', 'dir_vento', 'rad', 'chuva', 'alt_cl']]
+    c = carregar_a()
     y = c['mp25']
     corte = int(0.8 * len(c))
 
     # 2. Explorar séries e faltantes
-    passos = c.index.to_series().diff().dropna().value_counts()
-    exp = pd.DataFrame({'faltantes': c.isna().sum(),
-                        '% faltante': 100 * c.isna().mean(),
-                        'maior lacuna (dias)': c.isna().apply(maior_lacuna),
-                        'média': c.mean(), 'desvio': c.std(), 'mín': c.min(), 'máx': c.max()})
-    exp.index.name = 'coluna'
-    secao('A.1 Séries e faltantes', exp, nd=2, texto=(
-        f'{len(c)} dias de {c.index[0].date()} a {c.index[-1].date()}; passo temporal: '
-        f'{ {f"{t.days} d": int(v) for t, v in passos.items()} }. MP2,5 medido em {y.count()} dias. '
+    secao('A.1 Séries e faltantes', resumo(c, 'dias'), nd=2, texto=(
+        f'{len(c)} dias de {c.index[0].date()} a {c.index[-1].date()}; intervalo entre registros '
+        f'(h): {intervalos_h(c.index)}. MP2,5 medido em {y.count()} dias. '
         f'Teste (20% finais) a partir de {c.index[corte].date()}.'))
 
+    # 3. Dividir e 4. ajustar: validação cronológica nos 80% iniciais
     X = montar_entradas(c)
+    cv = validar_a(X, y, corte)
+    val, escolhido, limite = escolher_a(cv)
+    secao(f'A.2 Validação cronológica (média de {N_JANELAS} janelas, modelos do mais simples ao mais complexo)',
+          val, texto=(f'Regra de 1 erro padrão: o mais simples com RMSE médio até {limite:.3f}. '
+                      f'Escolhido antes do teste: **{escolhido}**.'))
+    por_janela = cv.pivot(index='janela', columns='modelo', values='RMSE')[MODELOS_A]
+    secao('A.3 RMSE por janela de validação', por_janela, nd=2)
 
-    # 3. Dividir: 4 janelas cronológicas dentro dos 80% iniciais (validação)
-    bordas = np.linspace(500, corte, 5, dtype=int)
-    janelas = list(zip(bordas[:-1], bordas[1:]))
-
-    # 4. Ajustar no passado e avaliar na janela seguinte
-    linhas = []
-    for nome in MODELOS_A:
-        t0 = perf_counter()
-        for i, j in janelas:
-            ok = y.iloc[:i].notna()
-            prever = treinar_a(nome, X.iloc[:i][ok], y.iloc[:i][ok])
-            linhas.append({'modelo': nome, **metricas(y.iloc[i:j], prever(X.iloc[i:j]))})
-        print(f'  validação {nome}: {perf_counter() - t0:.1f}s')
-
-    # Escolha: menor RMSE médio na validação
-    val = pd.DataFrame(linhas).groupby('modelo', sort=False)[['R²', 'RMSE', 'MAPE (%)']].mean()
-    val = val.sort_values('RMSE')
-    escolhido = val.index[0]
-    secao('A.2 Validação cronológica (média de 4 janelas do desenvolvimento)', val,
-          texto=f'Escolhido na validação, antes do teste: **{escolhido}**.')
-
-    # 5. Teste final: treina com os 80% e avalia nos 20% finais
-    ok = y.iloc[:corte].notna()
-    x_treino, y_treino = X.iloc[:corte][ok], y.iloc[:corte][ok]
-    prev = pd.DataFrame({'observado': y.iloc[corte:]})
-    teste = {}
-    for nome in MODELOS_A:
-        prev[nome] = treinar_a(nome, x_treino, y_treino)(X.iloc[corte:])
-        teste[nome] = metricas(prev['observado'], prev[nome])
-    teste = pd.DataFrame(teste).T
-    teste['escolhido'] = np.where(teste.index == escolhido, 'sim', '')
-    teste.index.name = 'modelo'
-    secao('A.3 Teste final (20% finais, só dias com MP2,5 medido)', teste)
+    # 5. Avaliar no teste
+    teste, prev, p90 = testar_a(X, y, corte, escolhido)
+    secao('A.4 Teste final (20% finais, só dias com MP2,5 medido)', teste,
+          texto=f'Pico = dia com MP2,5 de pelo menos {p90:.1f} µg/m³ (percentil 90 do treino).')
     prev.to_csv(SAIDA / 'A_previsoes_teste.csv')
 
-    # Equações encontradas pela PG
-    cols = COLUNAS_PG.get(escolhido, TODAS)
-    pg = ConjuntoPG(n=5, nomes=cols, **PG_A).fit(x_treino[cols].to_numpy(), y_treino.to_numpy())
-    eqs = '\n'.join(f'- (aptidão {a:.3f}, {n} nós) `MP2,5(amanhã) = {e}`' for a, n, e in pg.expressoes())
-    secao('A.4 Programas evoluídos (PG, 5 sementes; previsão = mediana)', texto=eqs)
+    eqs = '\n'.join(f'- `{e}`' for e in equacoes_a(X, y, corte))
+    secao('A.5 Equações (Ridge e os 5 programas da PG; entradas padronizadas)', texto=eqs)
 
 
 # Desafio B: preencher lacunas horárias
 
 POL = ['o3', 'no', 'no2', 'mp25', 'mp10', 'co']
+METODOS_B = ['Perfil', 'Linear', 'Ridge', 'PG', 'Média Ridge + PG']
+COMPLEXOS_B = ['Ridge', 'PG', 'Média Ridge + PG']
 PG_B = dict(populacao=400, geracoes=30, prof_max=5, parcimonia=2e-3)
+CORTE_VAL, CORTE_TESTE = 1152, 1392
+
+
+def carregar_b():
+    return pd.read_csv(DADOS / 'poluentes_horário.csv', parse_dates=['data'], index_col='data')[POL]
 
 
 # Esconde blocos de 2 a 6 h (~5% de cada série); NO e NO2 somem juntos
@@ -291,13 +354,13 @@ def treinar(treino, sorteios=10):
     return modelos, perfil
 
 
-# Estimativa dos 4 métodos para um poluente
+# Estimativa de cada método para um poluente
 def prever(vis, col, modelos, perfil):
     x = entradas(vis, col, perfil)
-    return {'Perfil': x['perfil'],
-            'Linear': x['linear'],
-            'Ridge': (x['linear'] + modelos[col]['Ridge'].predict(x.to_numpy())).clip(lower=0),
-            'PG': (x['linear'] + modelos[col]['PG'].predict(x.to_numpy())).clip(lower=0)}
+    ridge = (x['linear'] + modelos[col]['Ridge'].predict(x.to_numpy())).clip(lower=0)
+    pg = (x['linear'] + modelos[col]['PG'].predict(x.to_numpy())).clip(lower=0)
+    return {'Perfil': x['perfil'], 'Linear': x['linear'], 'Ridge': ridge, 'PG': pg,
+            'Média Ridge + PG': (ridge + pg) / 2}
 
 
 # Treina no período de treino e mede o erro em lacunas artificiais da avaliação
@@ -316,57 +379,29 @@ def avaliar(treino, aval, reps=20, seed=0):
                          for (c, mt), g in res.groupby(['poluente', 'método'], sort=False)])
 
 
-def desafio_b():
-    RELATORIO.append('\n## Desafio B: reconstrução de lacunas horárias\n')
-
-    # 1. Carregar
-    d = pd.read_csv(DADOS / 'poluentes_horário.csv', parse_dates=['data'], index_col='data')[POL]
-
-    # 2. Explorar séries e faltantes
-    passos = d.index.to_series().diff().dropna().value_counts()
-    exp = pd.DataFrame({'faltantes': d.isna().sum(),
-                        '% faltante': 100 * d.isna().mean(),
-                        'maior lacuna (h)': d.isna().apply(maior_lacuna),
-                        'zeros': (d == 0).sum(),
-                        'média': d.mean(), 'desvio': d.std()})
-    exp.index.name = 'poluente'
-    secao('B.1 Séries e faltantes', exp, nd=2, texto=(
-        f'{len(d)} horas de {d.index[0]} a {d.index[-1]}; passo: '
-        f'{ {f"{int(t.total_seconds() // 3600)} h": int(v) for t, v in passos.items()} }. '
-        'Treino até a hora 1152, validação da hora 1152 à 1392 e teste da hora 1392 ao fim.'))
-
-    # 3. Dividir e 4. ajustar/avaliar na validação
-    corte_val, corte_teste = 1152, 1392
-    t0 = perf_counter()
-    val = avaliar(d.iloc[:corte_val], d.iloc[corte_val:corte_teste], seed=1000)
-    print(f'  validação B: {perf_counter() - t0:.1f}s')
-
-    # Escolha: Ridge/PG só se ganhar 2% ou mais de RMSE sobre o melhor simples
-    escolha, tab = {}, []
+# Por poluente: método complexo só se ganhar 2% ou mais de RMSE sobre o melhor simples
+def escolher_b(val):
+    escolha, linhas = {}, []
     for col in POL:
-        t = val[val['poluente'] == col].set_index('método')['RMSE']
-        simples = t[['Perfil', 'Linear']].idxmin()
-        complexo = t[['Ridge', 'PG']].idxmin()
-        ganho = 100 * (1 - t[complexo] / t[simples])
+        rmse = val[val['poluente'] == col].set_index('método')['RMSE']
+        simples = rmse[['Perfil', 'Linear']].idxmin()
+        complexo = rmse[COMPLEXOS_B].idxmin()
+        ganho = 100 * (1 - rmse[complexo] / rmse[simples])
         escolha[col] = complexo if ganho >= 2 else simples
-        tab.append({'poluente': col, 'RMSE Perfil': t['Perfil'], 'RMSE Linear': t['Linear'],
-                    'RMSE Ridge': t['Ridge'], 'RMSE PG': t['PG'],
-                    'ganho vs simples (%)': ganho, 'escolhido': escolha[col]})
-    secao('B.2 Validação (RMSE nas horas escondidas; complexo só entra se ganhar 2% ou mais)',
-          pd.DataFrame(tab).set_index('poluente'))
+        linhas.append({'poluente': col, **{m: rmse[m] for m in METODOS_B},
+                       'ganho (%)': ganho, 'escolhido': escolha[col]})
+    return pd.DataFrame(linhas).set_index('poluente'), escolha
 
-    # 5. Teste final
-    t0 = perf_counter()
-    teste = avaliar(d.iloc[:corte_teste], d.iloc[corte_teste:], seed=2000)
-    print(f'  teste B: {perf_counter() - t0:.1f}s')
-    teste['escolhido'] = np.where(teste['método'] == teste['poluente'].map(escolha), 'sim', '')
-    teste.to_csv(SAIDA / 'B_metricas_teste.csv', index=False)
-    for met in ['R²', 'RMSE', 'MAPE (%)']:
-        piv = teste.pivot(index='poluente', columns='método', values=met).reindex(POL)
-        piv['escolhido'] = [escolha[p] for p in piv.index]
-        secao(f'B.3 Teste final, {met}', piv)
 
-    # Série completa: treina com tudo e preenche só as horas vazias
+# Uma métrica do teste em formato poluente x método
+def tabela_teste_b(teste, escolha, metrica):
+    tab = teste.pivot(index='poluente', columns='método', values=metrica).reindex(index=POL, columns=METODOS_B)
+    tab['escolhido'] = [escolha[p] for p in tab.index]
+    return tab
+
+
+# Treina com a série inteira e preenche só as horas vazias
+def reconstruir_b(d, escolha):
     modelos, perfil = treinar(d)
     completo = d.copy()
     origem = pd.DataFrame('', index=d.index, columns=[c + '_metodo' for c in POL])
@@ -374,12 +409,38 @@ def desafio_b():
         falta = d[col].isna()
         completo.loc[falta, col] = prever(d, col, modelos, perfil)[escolha[col]][falta]
         origem.loc[falta, col + '_metodo'] = escolha[col]
-    completo.join(origem).to_csv(SAIDA / 'B_poluentes_reconstruidos.csv')
+    return completo.join(origem), modelos
 
+
+def desafio_b():
+    RELATORIO.append('\n## Desafio B: reconstrução de lacunas horárias\n')
+
+    # 1. Carregar e 2. explorar
+    d = carregar_b()
+    secao('B.1 Séries e faltantes', resumo(d, 'h'), nd=2, texto=(
+        f'{len(d)} horas de {d.index[0]} a {d.index[-1]}; intervalo entre registros (h): '
+        f'{intervalos_h(d.index)}. Treino até a hora {CORTE_VAL}, validação da hora {CORTE_VAL} '
+        f'à {CORTE_TESTE} e teste da hora {CORTE_TESTE} ao fim.'))
+
+    # 3. Dividir e 4. ajustar: escolha do método na validação
+    val = avaliar(d.iloc[:CORTE_VAL], d.iloc[CORTE_VAL:CORTE_TESTE], seed=1000)
+    tab, escolha = escolher_b(val)
+    secao('B.2 Validação (RMSE nas horas escondidas; complexo só entra se ganhar 2% ou mais)', tab)
+
+    # 5. Avaliar no teste
+    teste = avaliar(d.iloc[:CORTE_TESTE], d.iloc[CORTE_TESTE:], seed=2000)
+    teste['escolhido'] = np.where(teste['método'] == teste['poluente'].map(escolha), 'sim', '')
+    teste.to_csv(SAIDA / 'B_metricas_teste.csv', index=False)
+    for metrica in ['R²', 'RMSE', 'MAPE (%)']:
+        secao(f'B.3 Teste final, {metrica}', tabela_teste_b(teste, escolha, metrica))
+
+    # Série completa
+    completo, modelos = reconstruir_b(d, escolha)
+    completo.to_csv(SAIDA / 'B_poluentes_reconstruidos.csv')
     eqs = '\n'.join(f'- {col}: `correção = {modelos[col]["PG"].modelos[0].expressao()}`' for col in POL)
-    secao('B.4 Programas evoluídos (1ª semente; correção somada à interpolação linear)', texto=(
-        f'{int(d.isna().sum().sum())} valores preenchidos; faltantes restantes: '
-        f'{int(completo.isna().sum().sum())}.\n\n' + eqs))
+    secao('B.4 Série completa e programas evoluídos (1ª semente; correção somada à interpolação linear)',
+          texto=(f'{int(d.isna().sum().sum())} valores preenchidos; faltantes restantes: '
+                 f'{int(completo[POL].isna().sum().sum())}.\n\n' + eqs))
 
 
 if __name__ == '__main__':
