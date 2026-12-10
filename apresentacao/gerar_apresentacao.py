@@ -389,6 +389,21 @@ class Deck:
         self.rodape(s)
 
 
+    # Coloca os slides na ordem dada pelos títulos e refaz a numeração
+    def reordenar(self, titulos):
+        lista = self.p.slides._sldIdLst
+        por_titulo = {sl.shapes.title.text: sid for sl, sid in zip(self.p.slides, list(lista))}
+        assert set(titulos) == set(por_titulo), set(por_titulo) ^ set(titulos)
+        for sid in list(lista):
+            lista.remove(sid)
+        for t in titulos:
+            lista.append(por_titulo[t])
+        for k, sl in enumerate(self.p.slides, 1):
+            for ph in sl.placeholders:
+                if ph.placeholder_format.idx == 12:
+                    ph.text_frame.text = str(k)
+
+
 def main():
     print('Deduções simbólicas e equações (cerca de 30 s)...')
     grad = deducao_ridge()
@@ -727,6 +742,32 @@ def main():
         'La Cava, W. et al. Learning concise representations for regression by evolving networks of trees (FEAT). ICLR 2019.',
         'Hastie, T.; Tibshirani, R.; Friedman, J. The Elements of Statistical Learning. 2ª ed., Springer, 2009.',
     ], tam=14)
+
+    # Apresentação principal de 10 minutos; o resto vira apêndice para as perguntas
+    PRINCIPAL = [
+        'Previsão e reconstrução de poluentes com programação genética',
+        'Os dois desafios',
+        'Formulação do Desafio A',
+        'Formulação do Desafio B',
+        'Modelo de regressão múltipla (Desafio A)',
+        'Multicolinearidade e precisão',
+        'Ridge: do custo à solução',
+        'Programação genética',
+        'Escolha do modelo: regra de 1 EP',
+        'Desafio A: resultados',
+        'Desafio A: equações obtidas',
+        'Desafio B: resultados no teste',
+        'Conclusões',
+        'Referências',
+    ]
+    apendice = [sl.shapes.title.text for sl in d.p.slides if sl.shapes.title.text not in PRINCIPAL]
+    # Número de cada slide do apêndice, para achar rápido nas perguntas
+    inicio = len(PRINCIPAL) + 2
+    apendice_num = [f'{t} ({inicio + k})' for k, t in enumerate(apendice)]
+    meio = (len(apendice) + 1) // 2
+    d.comparacao('Apêndice: slides de apoio', ['Para as perguntas'] + ['>' + t for t in apendice_num[:meio]],
+                 [' '] + ['>' + t for t in apendice_num[meio:]], 14)
+    d.reordenar(PRINCIPAL + ['Apêndice: slides de apoio'] + apendice)
 
     destino = PASTA / 'Desafio_EV_PG.pptx'
     d.p.save(destino)
