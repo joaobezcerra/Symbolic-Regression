@@ -2,7 +2,7 @@
 
 João Gabriel de Morais Bezerra e Breno Ortiz Nalin. LSNIA, Laboratório de Simulações Numéricas e Inteligência Artificial. 11 de dezembro de 2026.
 
-A apresentação tem 15 slides e no máximo 10 minutos; o roteiro soma cerca de 9 minutos e 40 segundos. O João apresenta o problema e os dois métodos (slides 1 a 7, cerca de 4 minutos e 40 segundos) e o Breno apresenta a combinação, a escolha do modelo e os resultados (slides 8 a 15, cerca de 5 minutos). Os slides foram enxugados para mostrar só o coração da solução, com apenas quatro equações: a formulação de cada desafio, a Ridge e a equação encontrada pela PG. As falas abaixo são sugestões curtas; vale ensaiar com cronômetro pelo menos uma vez. A numeração segue as páginas do PDF.
+A apresentação tem 15 slides e no máximo 10 minutos; o roteiro soma cerca de 9 minutos e 40 segundos. O João apresenta o problema e os dois métodos (slides 1 a 7, cerca de 4 minutos e 40 segundos) e o Breno apresenta a combinação, a escolha do modelo e os resultados (slides 8 a 15, cerca de 5 minutos). Os slides foram enxugados para mostrar só o coração da solução, com apenas quatro equações: a formulação de cada desafio, a Ridge e a equação encontrada pela PG. As falas abaixo são sugestões curtas; vale ensaiar com cronômetro pelo menos uma vez. A numeração segue as páginas do PDF. Depois das referências há dois slides extras (16 e 17) com a comparação com um gradient boosting (LightGBM); eles não entram nos 10 minutos e só devem ser abertos se perguntarem.
 
 ## Parte 1: João (slides 1 a 7, cerca de 4 min 40 s)
 
@@ -68,7 +68,7 @@ Os dois desafios viraram uma busca pela função que erra menos. A Ridge dá uma
 
 Os slides não mostram os detalhes matemáticos; as respostas abaixo servem para responder de forma oral, curta e segura, sem abrir novas frentes.
 
-**Por que programação genética e não uma rede neural ou XGBoost?** Temos cerca de mil dias de treino no Desafio A, o que é pouco para modelos com muitos parâmetros, e o objetivo também era entender o fenômeno. A PG devolve uma equação que pode ser lida, simplificada pelo SymPy e comparada com a Ridge; foi assim que vimos que duas sementes chegaram à mesma relação e que as correções do B têm sentido físico.
+**Por que programação genética e não uma rede neural ou XGBoost?** Testamos um gradient boosting (LightGBM, configuração padrão) com as mesmas entradas e os mesmos cortes. No Desafio A a nossa Ridge venceu: R² de 0,585 e RMSE de 7,93, contra no máximo 0,521 e 8,51 do LightGBM, que só ganhou no MAPE (35% contra 41%). Árvores não preveem acima do que viram no treino, e o teste tem os picos do inverno seco; com cerca de mil dias, um modelo linear regularizado é mais estável. No Desafio B o LightGBM seria melhor nos gases (O₃ de 11,0 para 8,9; NO de 10,7 para 8,4; NO₂ de 9,8 para 9,3) e pior em MP2,5 e CO, o que apontamos como próximo passo. Além disso, a PG devolve equações legíveis, que mostraram sentido físico. Se precisar, abram os slides 16 e 17.
 
 **Se a PG com todas as entradas teve o menor erro na validação, por que não foi escolhida?** Porque a diferença estava dentro do ruído da própria validação: o erro padrão entre as janelas era de cerca de 0,8, maior que a vantagem dela. A regra de 1 erro padrão manda escolher o modelo mais simples nesse caso. O teste confirmou: ela caiu de primeira na validação para a pior entre os modelos treinados.
 

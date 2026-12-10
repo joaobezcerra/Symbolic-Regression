@@ -354,6 +354,30 @@ def main():
         'Hastie, T.; Tibshirani, R.; Friedman, J. The Elements of Statistical Learning. 2ª ed., Springer, 2009.',
     ], tam=14)
 
+    # Extra: comparação com gradient boosting (números de apresentacao/comparacao_lightgbm.py)
+    d.tabela('Extra: LightGBM no Desafio A',
+             ['Modelo no teste', 'R²', 'RMSE', 'MAPE'],
+             [['Ridge (sem vento), nossa escolhida', '0,585', '7,93', '40,9%'],
+              ['LightGBM, só entradas sem vento', '0,444', '9,17', '40,4%'],
+              ['LightGBM, todas as entradas', '0,515', '8,57', '35,1%'],
+              ['LightGBM, todas + lags + dia da semana', '0,521', '8,51', '35,2%']],
+             destaque=(0,), larg=[4.8, 1.5, 1.5, 1.5],
+             nota=['LightGBM com configuração padrão, sem ajuste fino; mesmas entradas e mesmo corte de teste.',
+                   'A Ridge vence em R² e RMSE; o boosting só ganha no MAPE.',
+                   'Árvores não preveem acima do que viram no treino, e o teste tem os picos do inverno seco.'])
+
+    d.tabela('Extra: LightGBM no Desafio B',
+             ['Poluente', 'Nosso RMSE', 'RMSE LightGBM', 'A validação escolheria?'],
+             [['O₃', '11,04', '8,87', 'sim'],
+              ['NO', '10,70', '8,35', 'sim'],
+              ['NO₂', '9,82', '9,28', 'sim'],
+              ['MP2,5', '8,40', '9,40', 'não'],
+              ['MP10', '32,14', '32,21', 'sim (empata no teste)'],
+              ['CO', '159,0', '172,3', 'não (ganho abaixo de 2%)']],
+             destaque=(0, 1, 2), larg=[1.6, 2.2, 2.4, 3.6],
+             nota=['LightGBM no lugar da Ridge e da PG como correção da interpolação, nas mesmas lacunas artificiais.',
+                   'Seria melhor nos gases (O₃, NO e NO₂) e pior em MP2,5 e CO: um próximo passo natural.'])
+
     destino = PASTA / 'Desafio_EV_PG.pptx'
     d.p.save(destino)
     print('Salvo em', destino, 'com', len(d.p.slides), 'slides')
