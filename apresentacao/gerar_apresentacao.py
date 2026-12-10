@@ -11,6 +11,9 @@ from pathlib import Path
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.patches import Arc
+from matplotlib.transforms import Affine2D
 import sympy as sp
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -20,6 +23,8 @@ from pptx.util import Emu, Inches, Pt
 PASTA = Path(__file__).resolve().parent
 sys.path.insert(0, str(PASTA.parent))
 import desafio_pg as D  # noqa: E402
+from gp import simbolica as gp_simbolica  # noqa: E402
+import pandas as pd  # noqa: E402
 
 AZUL = RGBColor(0x26, 0x26, 0x8C)
 DATA = '11 de dezembro de 2026'
@@ -106,6 +111,78 @@ def equacoes_simbolicas_b(poluentes=('o3', 'mp25')):
     return saida
 
 
+# Número com vírgula decimal para as fórmulas
+def num(v, d=2):
+    return f'{v:.{d}f}'.replace('.', '{,}')
+
+
+# Número com vírgula decimal para o texto
+def txt(v, d=2):
+    return f'{v:.{d}f}'.replace('.', ',')
+
+
+# Regressão linear múltipla (MQO) do Desafio A no treino, como na aula de regressão múltipla [5]
+def regressao_multipla_a():
+    c = D.carregar_a()
+    corte = int(0.8 * len(c))
+    X = D.montar_entradas(c)[D.SEM_VENTO].iloc[:corte]
+    y = c['mp25'].iloc[:corte]
+    ok = y.notna() & X.notna().all(axis=1)
+    X, y = X[ok], y[ok].to_numpy()
+    n, k = X.shape
+    r = {'n': n, 'linhas': X.assign(y=y).iloc[[0, 1, -1]], 'datas': X.index[[0, 1, -1]]}
+    # Seis explicativas padronizadas: coeficientes, erros padrão, R² e F
+    Z = ((X - X.mean()) / X.std(ddof=0)).to_numpy()
+    A = np.c_[np.ones(n), Z]
+    b = np.linalg.lstsq(A, y, rcond=None)[0]
+    e = y - A @ b
+    s2 = e @ e / (n - k - 1)
+    r['b'], r['ep'] = b, np.sqrt(np.diag(s2 * np.linalg.inv(A.T @ A)))
+    r['R2'] = 1 - e @ e / ((y - y.mean())**2).sum()
+    r['F'] = (r['R2'] / k) / ((1 - r['R2']) / (n - k - 1))
+    # Multicolinearidade: correlação entre y_t e a média de 3 dias, e VIF
+    r['corr'] = X['ultimo_mp25'].corr(X['media_3d'])
+    vif = []
+    for j in range(k):
+        Aj = np.c_[np.ones(n), np.delete(Z, j, axis=1)]
+        res = Z[:, j] - Aj @ np.linalg.lstsq(Aj, Z[:, j], rcond=None)[0]
+        vif.append(1 / (res @ res / n))
+    r['vif'] = dict(zip(D.SEM_VENTO, vif))
+    # Resíduos: autocorrelação, curtose e desvio por quartil de y_t
+    es = pd.Series(e, index=X.index)
+    r['autocorr'], r['curtose'] = es.autocorr(1), es.kurt()
+    r['dp_quartil'] = es.groupby(pd.qcut(X['ultimo_mp25'], 4), observed=True).std().to_numpy()
+    # Duas explicativas (y_t e UR) pelas fórmulas de Cov e Var, e a simples só com y_t
+    x1, x2 = X['ultimo_mp25'].to_numpy(), X['ur'].to_numpy()
+    C = np.cov(np.c_[x1, x2, y].T)
+    den = C[0, 0] * C[1, 1] - C[0, 1]**2
+    b1 = (C[0, 2] * C[1, 1] - C[1, 2] * C[0, 1]) / den
+    b2 = (C[1, 2] * C[0, 0] - C[0, 2] * C[0, 1]) / den
+    a = y.mean() - b1 * x1.mean() - b2 * x2.mean()
+    A2 = np.c_[np.ones(n), x1, x2]
+    e2 = y - A2 @ np.array([a, b1, b2])
+    r['dupla'] = (a, b1, b2)
+    r['ep_dupla'] = np.sqrt(np.diag(e2 @ e2 / (n - 3) * np.linalg.inv(A2.T @ A2)))
+    r['R2_dupla'] = 1 - e2 @ e2 / ((y - y.mean())**2).sum()
+    r['simples'] = np.polyfit(x1, y, 1)[::-1]
+    r['r_yur'] = np.corrcoef(x1, x2)[0, 1]
+    return r
+
+
+# PG como transformação de variável: z = f(x) e depois y = a + b z (semente 4 do Desafio A)
+def transformacao_pg():
+    c = D.carregar_a()
+    y = c['mp25']
+    corte = int(0.8 * len(c))
+    X = D.montar_entradas(c)
+    ok = y.iloc[:corte].notna()
+    pg = D.ConjuntoPG(n=5, nomes=D.MEMORIA, **D.PG_A).fit(X.iloc[:corte][ok][D.MEMORIA].to_numpy(),
+                                                          y.iloc[:corte][ok].to_numpy())
+    m = pg.modelos[4]
+    f = gp_simbolica(m.programa, [sp.Symbol(SIMB_A[n]) for n in D.MEMORIA])
+    return br(sp.latex(f)), m.a, m.b
+
+
 # Montagem dos slides
 
 # O .potx é um .pptx com outro tipo de conteúdo; troca o tipo para o python-pptx abrir
@@ -132,6 +209,47 @@ def imagem_formula(latex, tam):
     fig.text(0, 0, f'${latex}$', fontsize=tam, color='#111111')
     buf = io.BytesIO()
     fig.savefig(buf, dpi=250, bbox_inches='tight', pad_inches=0.03, transparent=True)
+    plt.close(fig)
+    buf.seek(0)
+    return buf
+
+
+# Equação com vetores e matrizes: texto LaTeX, lista de linhas (entre parênteses) ou tupla de linhas (sem parênteses)
+def imagem_matricial(partes, tam):
+    dpi = 250
+    fig = plt.figure(figsize=(40, 12), dpi=dpi)
+    # Coordenadas em pixels, presas à figura (o corte do savefig não desalinha)
+    t_id = Affine2D().scale(1 / (40 * dpi), 1 / (12 * dpi)) + fig.transFigure
+    r = fig.canvas.get_renderer()
+    em = tam * dpi / 72
+    x, yc = 20.0, 1500.0
+    for parte in partes:
+        if isinstance(parte, str):
+            t = fig.text(x, yc, f'${parte}$', fontsize=tam, va='center', transform=t_id, color='#111111')
+            x += t.get_window_extent(r).width + 0.15 * em
+            continue
+        parens = isinstance(parte, list)
+        cel = [[fig.text(0, 0, f'${c}$' if c else ' ', fontsize=tam, ha='center', va='center', transform=t_id, color='#111111')
+                for c in linha] for linha in parte]
+        larg = [max(cel[i][j].get_window_extent(r).width for i in range(len(cel))) for j in range(len(cel[0]))]
+        alt = max(t.get_window_extent(r).height for linha in cel for t in linha) * 1.3
+        H, gap, esp = alt * len(cel), (0.7 if parens else 0.25) * em, 0.22 * em
+        x0 = x + (esp + 0.15 * em if parens else 0)
+        for i, linha in enumerate(cel):
+            cx = x0
+            for j, t in enumerate(linha):
+                t.set_position((cx + larg[j] / 2, yc + H / 2 - alt * (i + 0.5)))
+                cx += larg[j] + gap
+        x1 = x0 + sum(larg) + gap * (len(larg) - 1)
+        if parens:
+            lw = tam * 0.06
+            fig.add_artist(Arc((x + esp, yc), 2 * esp, H * 1.04, theta1=90, theta2=270, transform=t_id, lw=lw, color='#111111'))
+            x1 += 0.15 * em
+            fig.add_artist(Arc((x1, yc), 2 * esp, H * 1.04, theta1=270, theta2=90, transform=t_id, lw=lw, color='#111111'))
+            x1 += esp
+        x = x1 + 0.35 * em
+    buf = io.BytesIO()
+    fig.savefig(buf, dpi=dpi, bbox_inches='tight', pad_inches=0.03, transparent=True)
     plt.close(fig)
     buf.seek(0)
     return buf
@@ -191,7 +309,7 @@ class Deck:
         self.itens(self.ph(s, 4).text_frame, dir_[1:], tam)
         self.rodape(s)
 
-    # Slide de texto e fórmulas empilhados: tipo t para texto, tipo m para fórmula
+    # Slide de texto e fórmulas empilhados: t texto, m fórmula, v fórmula com vetores e matrizes
     def matematica(self, titulo, blocos, tam_texto=20, tam_formula=26):
         s = self.p.slides.add_slide(self.L['Title Only'])
         s.shapes.title.text = titulo
@@ -203,7 +321,7 @@ class Deck:
                 linhas = 1 + len(conteudo) // 85
                 pecas.append(('t', conteudo, Pt(tam_texto * 1.45 * linhas + 6)))
             else:
-                img = imagem_formula(conteudo, tam_formula)
+                img = imagem_formula(conteudo, tam_formula) if tipo == 'm' else imagem_matricial(conteudo, tam_formula)
                 from PIL import Image
                 w_px, h_px = Image.open(img).size
                 img.seek(0)
@@ -278,6 +396,8 @@ def main():
     b_escala, a_escala = deducao_escala()
     eq_ridge_a, eqs_pg_a = equacoes_simbolicas_a()
     eqs_b = equacoes_simbolicas_b()
+    rm = regressao_multipla_a()
+    f_pg, a_pg, b_pg = transformacao_pg()
 
     d = Deck()
     d.capa('Previsão e reconstrução de poluentes com programação genética',
@@ -328,6 +448,141 @@ def main():
         'Avaliar no teste com R², RMSE e MAPE',
         'Um único script: python desafio_pg.py (cerca de 2 min)'])
 
+    # Regressão linear múltipla no nosso problema (no estilo da aula de MAE0229 [5])
+    d.matematica('Dados como vetores: Desafio A', [
+        ('t', 'Cada dia t é uma observação do alvo (MP2,5 de amanhã) e de k = 6 explicativas:'),
+        ('v', [[[r'y_{t+1}'], [r'y_t'], [r'\bar{y}_{3,t}'], [r'a_t'], [r'UR_t'], [r'\sin\phi_t'], [r'\cos\phi_t']],
+              '=',
+              [[r'y_2'], [r'y_1'], [r'\bar{y}_{3,1}'], [r'a_1'], [r'UR_1'], [r'\sin\phi_1'], [r'\cos\phi_1']], ',',
+              [[r'y_3'], [r'y_2'], [r'\bar{y}_{3,2}'], [r'a_2'], [r'UR_2'], [r'\sin\phi_2'], [r'\cos\phi_2']],
+              r',\ \ldots,',
+              [[r'y_{n+1}'], [r'y_n'], [r'\bar{y}_{3,n}'], [r'a_n'], [r'UR_n'], [r'\sin\phi_n'], [r'\cos\phi_n']]]),
+        ('t', 'yₜ: MP2,5 de hoje; ȳ₃: média de 3 dias; aₜ: dias desde a última leitura; URₜ: umidade; φₜ: fase do ano.'),
+    ], tam_formula=22)
+
+    d.matematica('Dados como vetores: Desafio B', [
+        ('t', 'Cada hora t de uma lacuna artificial é uma observação da correção e do seu contexto:'),
+        ('v', [[[r'r_t'], [r'\hat{c}^{lin}_t'], [r'\bar{c}_{h(t)}'], [r'h^-_t'], [r'h^+_t'], [r'[P]_t']],
+              '=',
+              [[r'c_t - \hat{c}^{lin}_t'], [r'\mathrm{interpolação}'], [r'\mathrm{perfil\ horário}'],
+               [r'\mathrm{horas\ desde\ a\ medição}'], [r'\mathrm{horas\ até\ a\ medição}'], [r'\mathrm{outros\ poluentes}']],
+              r',\qquad t \in M']),
+        ('t', 'O alvo é o quanto o valor real se afasta da interpolação linear naquela hora.'),
+    ], tam_formula=22)
+
+    d.matematica('Modelo de regressão múltipla (Desafio A)', [
+        ('t', 'Modelo com k = 6 explicativas, como na aula de regressão múltipla [5]:'),
+        ('m', r'y_{t+1} = \alpha + \beta_1 y_t + \beta_2 \bar{y}_{3,t} + \beta_3 a_t + \beta_4 UR_t'
+              r' + \beta_5 \sin\phi_t + \beta_6 \cos\phi_t + \varepsilon_t,\qquad \varepsilon_t \approx N(0, \sigma^2),\quad t = 1, \ldots, n'),
+        ('t', f'Em forma matricial, com os dados reais do treino (n = {rm["n"]} dias):'),
+        ('v', [[[r'y_{2}'], [r'y_{3}'], [r'\vdots'], [r'y_{n+1}']], '=',
+              [['1', r'y_1', r'\bar{y}_{3,1}', r'a_1', r'UR_1', r'\sin\phi_1', r'\cos\phi_1'],
+               ['1', r'y_2', r'\bar{y}_{3,2}', r'a_2', r'UR_2', r'\sin\phi_2', r'\cos\phi_2'],
+               [r'\vdots'] * 7,
+               ['1', r'y_n', r'\bar{y}_{3,n}', r'a_n', r'UR_n', r'\sin\phi_n', r'\cos\phi_n']],
+              [[r'\alpha'], [r'\beta_1'], [r'\vdots'], [r'\beta_6']], '+',
+              [[r'\varepsilon_1'], [r'\varepsilon_2'], [r'\vdots'], [r'\varepsilon_n']]]),
+        ('v', [[[num(v)] for v in rm['linhas']['y'].iloc[:2]] + [[r'\vdots'], [num(rm['linhas']['y'].iloc[2])]], '=',
+              [['1'] + [num(v) for v in rm['linhas'].iloc[i][D.SEM_VENTO]] for i in range(2)]
+              + [[r'\vdots'] * 7] + [['1'] + [num(v) for v in rm['linhas'].iloc[2][D.SEM_VENTO]]],
+              [[r'\alpha'], [r'\beta_1'], [r'\vdots'], [r'\beta_6']], '+',
+              [[r'\varepsilon_1'], [r'\varepsilon_2'], [r'\vdots'], [r'\varepsilon_n']],
+              r'\qquad \mathbf{y} = Z\beta + \varepsilon']),
+        ('t', f'Primeiras linhas: {rm["datas"][0]:%d/%m/%Y} e {rm["datas"][1]:%d/%m/%Y}; última: {rm["datas"][2]:%d/%m/%Y}.'),
+    ], tam_formula=20)
+
+    d.matematica('Mínimos quadrados: equações normais', [
+        ('m', r'SS(a, b_1, \ldots, b_6) = \sum_{t=1}^{n} \left(y_{t+1} - (a + b_1 y_t + b_2 \bar{y}_{3,t} + \cdots + b_6 \cos\phi_t)\right)^2 \ \Rightarrow\ \min'),
+        ('t', 'Derivando em cada coeficiente e igualando a zero:'),
+        ('v', [[[r'\frac{\partial SS}{\partial a} = 0'], [r'\frac{\partial SS}{\partial b_1} = 0'], [r'\vdots'],
+               [r'\frac{\partial SS}{\partial b_6} = 0']],
+              r'\quad\Longrightarrow\quad',
+              [[r'\sum_t \left(y_{t+1} - \hat{y}_{t+1}\right) = 0'], [r'\sum_t y_t \left(y_{t+1} - \hat{y}_{t+1}\right) = 0'],
+               [r'\vdots'], [r'\sum_t \cos\phi_t \left(y_{t+1} - \hat{y}_{t+1}\right) = 0']]]),
+        ('t', 'São 7 equações lineares em 7 incógnitas; na forma matricial:'),
+        ('m', r'Z^T Z\, b = Z^T \mathbf{y} \quad\Longrightarrow\quad b = (Z^T Z)^{-1} Z^T \mathbf{y}'),
+        ('t', 'É a Ridge com λ = 0. A Ridge só soma λI a ZᵀZ (slides seguintes).'),
+    ], tam_formula=22)
+
+    a2, b1, b2 = rm['dupla']
+    ep2 = rm['ep_dupla']
+    d.matematica('Duas explicativas: MP2,5 e umidade', [
+        ('t', 'Com duas explicativas (yₜ e URₜ), as fórmulas da aula dão a solução direto:'),
+        ('m', r'b_1 = \frac{Cov(y_t, y)\,Var(UR) - Cov(UR, y)\,Cov(y_t, UR)}{Var(y_t)\,Var(UR) - [Cov(y_t, UR)]^2},\qquad a = \bar{y} - b_1 \bar{y}_t - b_2 \overline{UR}'),
+        ('t', 'Nos dados de treino:'),
+        ('v', [((r'\hat{y}_{t+1}', '=', num(a2), '+', num(b1, 3) + r'\,y_t', '-', num(-b2, 3) + r'\,UR_t'),
+               (r'(e.p.)', '', f'({num(ep2[0])})', '', f'({num(ep2[1], 3)})', '', f'({num(ep2[2], 3)})')),
+              r'\qquad R^2 = ' + num(rm['R2_dupla'], 2)]),
+        ('t', f'Cada 1 µg/m³ a mais hoje, com a umidade fixa, soma {txt(b1)} µg/m³ amanhã; '
+              f'cada ponto de umidade, com o MP2,5 fixo, tira {txt(-b2)} µg/m³.'),
+        ('t', 'Sem a umidade, a regressão simples superestima o efeito do MP2,5 de hoje:'),
+        ('m', r'\hat{y}_{t+1} = ' + num(rm['simples'][0]) + ' + ' + num(rm['simples'][1], 3) + r'\,y_t\qquad ('
+              + num(rm['simples'][1], 3) + r' > ' + num(b1, 3) + r')'),
+        ('t', 'Parte do efeito aparente de yₜ imita a umidade: dias secos acumulam poluição (correlação '
+              + txt(rm['r_yur']) + ').'),
+    ], tam_formula=20)
+
+    lin = [r'\hat{y}_{t+1}', '=', num(rm['b'][0])]
+    ep = ['(e.p.)', '', f'({num(rm["ep"][0])})']
+    for v, e_, nome in zip(rm['b'][1:], rm['ep'][1:], D.SEM_VENTO):
+        lin += ['-' if v < 0 else '+', num(abs(v)) + r'\,z(' + SIMB_A[nome] + ')']
+        ep += ['', f'({num(e_)})']
+    tval = rm['b'] / rm['ep']
+    d.matematica('Coeficientes estimados com 6 explicativas', [
+        ('t', 'Entradas padronizadas (z), para comparar o peso de cada uma; erro padrão entre parênteses:'),
+        ('v', [(tuple(lin), tuple(ep))]),
+        ('m', r'R^2 = ' + num(rm['R2'], 3) + r',\qquad F = \frac{R^2 / k}{(1 - R^2)/(n - k - 1)} = ' + num(rm['F'], 1)
+              + r' \approx F_{6,\,' + str(rm['n'] - 7) + r'}'),
+        ('t', 'Teste t de cada coeficiente (H₀: βⱼ = 0):'),
+        ('m', r't_j = \frac{b_j}{e.p.(b_j)}:\qquad t_{y_t} = ' + num(tval[1], 1) + r',\quad t_{UR} = ' + num(tval[4], 1)
+              + r',\quad t_{\cos\phi} = ' + num(tval[6], 1) + r',\quad t_{a_t} = ' + num(tval[3], 1)),
+        ('t', 'O MP2,5 de hoje pesa mais; a idade da leitura (aₜ) não é significativa. '
+              'A Ridge final tem quase os mesmos coeficientes (λ pequeno).'),
+    ], tam_formula=20)
+
+    vif = rm['vif']
+    d.matematica('Multicolinearidade e precisão', [
+        ('t', 'Variância de um coeficiente com duas explicativas correlacionadas [5]:'),
+        ('m', r'Var(b_1) = \frac{\sigma^2}{n\,Var(x_1)} \cdot \frac{1}{1 - r^2_{x_1 x_2}}'),
+        ('t', 'No nosso problema, o MP2,5 de hoje e a média de 3 dias andam juntos:'),
+        ('m', r'r_{y_t,\,\bar{y}_3} = ' + num(rm['corr'], 3) + r'\quad\Longrightarrow\quad \frac{1}{1 - r^2} = '
+              + num(1 / (1 - rm['corr']**2), 2)),
+        ('t', 'Com todas as explicativas, o fator de inflação da variância (VIF):'),
+        ('m', r'VIF_j = \frac{1}{1 - R_j^2}:\qquad VIF_{y_t} = ' + num(vif['ultimo_mp25'])
+              + r',\quad VIF_{\bar{y}_3} = ' + num(vif['media_3d']) + r',\quad VIF_{UR} = ' + num(vif['ur'])
+              + r',\quad VIF_{a_t} = ' + num(vif['idade_leitura'])),
+        ('t', 'Por isso b₂ (média de 3 dias) sai negativo mesmo tendo correlação positiva com o alvo: os dois coeficientes '
+              'dividem a mesma informação. A Ridge troca um pouco de viés por menos variância somando λI.'),
+    ], tam_formula=22)
+
+    dq = rm['dp_quartil']
+    d.matematica('Gauss-Markov no nosso problema', [
+        ('m', r'y_{t+1} = \alpha + \beta_1 x_{1t} + \cdots + \beta_k x_{kt} + \varepsilon_t'),
+        ('t', 'Conferidas nos resíduos da regressão múltipla no treino:'),
+        ('m', r'1.\ E[\varepsilon_t] = 0:\ \mathrm{garantida\ pelo\ intercepto}'),
+        ('m', r'2.\ D[\varepsilon_t] = \sigma^2:\ \mathrm{falha};\ \mathrm{desvio\ dos\ resíduos\ vai\ de\ }' + num(dq[0], 1)
+              + r'\ \mathrm{a\ }' + num(dq[-1], 1) + r'\ \mathrm{do\ 1º\ ao\ 4º\ quartil\ de\ } y_t'),
+        ('m', r'3.\ cov(\varepsilon_t, \varepsilon_{t-1}) = 0:\ \mathrm{ok},\ \mathrm{autocorrelação} = ' + num(rm['autocorr'], 3)),
+        ('m', r'4.\ \varepsilon_t\ \mathrm{independe\ de\ } x_t:\ \mathrm{entradas\ só\ do\ passado}'),
+        ('m', r'5.\ \varepsilon_t \approx N(0, \sigma^2):\ \mathrm{caudas\ pesadas},\ \mathrm{excesso\ de\ curtose} = ' + num(rm['curtose'], 2)),
+        ('t', 'Os picos violam 2 e 5: os erros padrão da teoria ficam otimistas. Por isso escolhemos '
+              'o modelo por validação em janelas no tempo, e não por testes t.'),
+    ], tam_formula=20)
+
+    d.matematica('Desafio B como regressão da correção', [
+        ('t', 'A parte linear da correção é uma regressão múltipla sobre as horas escondidas M:'),
+        ('m', r'c_t - \hat{c}^{lin}_t = \alpha + \beta_1 \hat{c}^{lin}_t + \beta_2 \bar{c}_{h(t)} + \beta_3 \sin\theta_t'
+              r' + \beta_4 \cos\theta_t + \beta_5 h^-_t + \beta_6 h^+_t + \sum_P \gamma_P [P]_t + \varepsilon_t'),
+        ('v', [[[r'r_{t_1}'], [r'\vdots'], [r'r_{t_m}']], '=',
+              [['1', r'\hat{c}^{lin}_{t_1}', r'\bar{c}_{h(t_1)}', r'\sin\theta_{t_1}', r'\cos\theta_{t_1}', r'h^-_{t_1}', r'h^+_{t_1}', r'[P]_{t_1}'],
+               [r'\vdots'] * 8,
+               ['1', r'\hat{c}^{lin}_{t_m}', r'\bar{c}_{h(t_m)}', r'\sin\theta_{t_m}', r'\cos\theta_{t_m}', r'h^-_{t_m}', r'h^+_{t_m}', r'[P]_{t_m}']],
+              [[r'\alpha'], [r'\vdots'], [r'\gamma_P']], '+',
+              [[r'\varepsilon_{t_1}'], [r'\vdots'], [r'\varepsilon_{t_m}']]]),
+        ('t', 'Os outros poluentes medidos na mesma hora são explicativas fortes (NO e NO₂ do mesmo sensor; MP2,5 e MP10 das mesmas fontes).'),
+        ('t', 'Ridge resolve esta parte linear; a PG procura termos não lineares, como tanh([NO]) para o O₃.'),
+    ], tam_formula=20)
+
     # Ridge
     d.matematica('Ridge: do custo à solução', [
         ('t', 'Custo: erro quadrático mais a penalidade L2 sobre os coeficientes [1, 2, 5, 6]:'),
@@ -346,6 +601,17 @@ def main():
         ('t', 'λ é escolhido por validação cruzada deixa um de fora, em forma fechada [3, 4, 11]:'),
         ('m', r'e_i^{LOO} = \frac{y_i - \hat{y}_i}{1 - h_{ii}},\qquad h_{ii} = \sum_j U_{ij}^2\,\frac{s_j^2}{s_j^2 + \lambda},\qquad \lambda \in \{0{,}01;\ 0{,}1;\ 1;\ 10;\ 100\}'),
     ])
+
+    d.matematica('Não linear via regressão linear', [
+        ('t', 'Na aula, uma transformação escolhida à mão torna o modelo linear nos parâmetros [5]:'),
+        ('m', r'y = \alpha + \beta_1 f(x_1) + \beta_2 g(x_2) + \varepsilon\quad\overset{z_1 = f(x_1),\ z_2 = g(x_2)}{\longrightarrow}\quad y = \alpha + \beta_1 z_1 + \beta_2 z_2 + \varepsilon'),
+        ('t', 'Na PG, a transformação z = f(x) não é escolhida: ela é evoluída. Depois, a e b saem por MQO:'),
+        ('m', r'z_t = f(\mathbf{x}_t)\quad\Longrightarrow\quad y_{t+1} = a + b\,z_t + \varepsilon_t'),
+        ('t', 'Exemplo real (Desafio A, semente 4), com entradas padronizadas:'),
+        ('m', r'z_t = ' + f_pg),
+        ('m', r'\hat{y}_{t+1} = ' + num(a_pg) + ' + ' + num(b_pg) + r'\,z_t'),
+        ('t', 'O max cria dois regimes: quando o MP2,5 sobe (Δyₜ > 0) ou no inverno (cos φ < 0), a previsão sobe mais.'),
+    ], tam_formula=22)
 
     # Programação genética
     d.matematica('Programação genética', [
