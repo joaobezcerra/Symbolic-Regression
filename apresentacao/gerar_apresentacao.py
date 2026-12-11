@@ -37,7 +37,7 @@ def br(latex):
     return re.sub(r'(\d)\.(\d)', r'\1{,}\2', latex)
 
 
-# Equações finais da PG do Desafio A, uma por semente
+# Equações finais do Desafio A: Ridge escolhida e PG (uma por semente)
 def equacoes_simbolicas_a():
     c = D.carregar_a()
     y = c['mp25']
@@ -45,10 +45,13 @@ def equacoes_simbolicas_a():
     X = D.montar_entradas(c)
     ok = y.iloc[:corte].notna()
     x, alvo = X.iloc[:corte][ok], y.iloc[:corte][ok].to_numpy()
+    ridge = D.Ridge().fit(x[D.SEM_VENTO].to_numpy(), alvo)
     pg = D.ConjuntoPG(n=5, nomes=D.MEMORIA, **D.PG_A).fit(x[D.MEMORIA].to_numpy(), alvo)
     simb = [sp.Symbol(SIMB_A[n]) for n in D.MEMORIA]
+    eq_ridge = sp.Float(ridge.b0, 4) + sum(sp.Float(w, 3) * sp.Symbol(SIMB_A[n])
+                                           for w, n in zip(ridge.w, D.SEM_VENTO))
     eqs_pg = [m.expressao_simbolica(simb) for m in pg.modelos]
-    return [br(sp.latex(e)) for e in eqs_pg]
+    return br(sp.latex(eq_ridge)), [br(sp.latex(e)) for e in eqs_pg]
 
 
 # Montagem dos slides
@@ -240,7 +243,7 @@ class Deck:
 
 def main():
     print('Equações simplificadas pelo SymPy (cerca de 20 s)...')
-    eqs_pg_a = equacoes_simbolicas_a()
+    eq_ridge_a, eqs_pg_a = equacoes_simbolicas_a()
 
     d = Deck()
     d.capa('Previsão e Reconstrução de Poluentes com Programação Genética',
@@ -334,16 +337,19 @@ def main():
              nota=['A Ridge supera a persistência; a PG que venceu a validação caiu no teste (sobreajuste).',
                    'Limitação: os picos do inverno seco de 2021 ficam subestimados.'])
 
-    d.matematica('Desafio A: Equação da PG', [
-        ('t', 'A PG devolve equações legíveis, simplificadas pelo SymPy. Duas execuções independentes chegaram a:'),
+    d.matematica('Desafio A: Ridge e PG', [
+        ('t', 'Equações finais, simplificadas pelo SymPy. Ridge (a escolhida):'),
+        ('m', r'\hat{y}_{t+1} = ' + eq_ridge_a),
+        ('t', 'PG (duas execuções independentes chegaram a esta mesma equação):'),
         ('m', r'\hat{y}_{t+1} = ' + eqs_pg_a[0]),
-        ('t', 'Leitura: o MP2,5 de hoje e a tendência de alta aumentam a previsão; umidade e verão diminuem.'),
-        ('t', 'O modelo escolhido foi a Ridge. A PG, mesmo podendo usar funções não lineares, chegou a uma '
-              'equação quase linear e com os mesmos sinais, o que reforça a escolha do modelo linear.'),
-    ], tam_texto=20, tam_formula=22,
-       legenda=['ŷₜ₊₁: previsão do MP2,5 de amanhã (µg/m³)', 'yₜ: MP2,5 de hoje', 'Δyₜ: variação de ontem para hoje',
-                'UR: umidade relativa do ar', 'cos φ: época do ano (1 em janeiro, verão; -1 em julho, inverno)',
-                'entradas padronizadas (média 0, desvio padrão 1)'])
+        ('t', 'Mesma relação: umidade e verão reduzem; o MP2,5 de hoje acima do nível recente aumenta '
+              '(na PG pela variação Δyₜ, na Ridge por yₜ menos a média de 3 dias).'),
+        ('t', 'A PG podia usar funções não lineares e chegou a uma relação quase linear: isso reforça a escolha da Ridge.'),
+    ], tam_texto=19, tam_formula=22,
+       legenda=['ŷₜ₊₁: previsão do MP2,5 de amanhã (µg/m³)', 'yₜ: MP2,5 de hoje', 'ȳ₃: média dos últimos 3 dias',
+                'Δyₜ: variação de ontem para hoje', 'UR: umidade relativa do ar',
+                'cos φ e sin φ: época do ano (cos φ = 1 em janeiro, verão; -1 em julho, inverno)',
+                'aₜ: dias desde a última medição', 'entradas padronizadas (média 0, desvio padrão 1)'])
 
     d.tabela('Desafio B: Resultados no Teste',
              ['Poluente', 'Escolhido', 'R²', 'RMSE', 'RMSE da interpolação'],
