@@ -232,6 +232,17 @@ class Deck:
             self.itens(tb.text_frame, nota, 15)
         self.rodape(s)
 
+    # Figura de largura total com notas embaixo
+    def figura(self, titulo, arquivo, nota):
+        s = self.p.slides.add_slide(self.L['Title Only'])
+        s.shapes.title.text = titulo
+        w = self.p.slide_width - Inches(1.2)
+        pic = s.shapes.add_picture(str(PASTA / arquivo), Inches(0.6), Inches(1.3), width=w)
+        tb = s.shapes.add_textbox(Inches(0.6), pic.top + pic.height + Inches(0.3), w, Inches(1.3))
+        tb.text_frame.word_wrap = True
+        self.itens(tb.text_frame, nota, 17)
+        self.rodape(s)
+
     def referencias(self, titulo, refs, tam=12):
         s = self.p.slides.add_slide(self.L['Title Only'])
         s.shapes.title.text = titulo
@@ -285,6 +296,12 @@ def main():
         'Escolher na validação, com regra fixada antes do teste',
         'Avaliar no teste com R², RMSE e MAPE',
         'Um único script: python desafio_pg.py (cerca de 2 min)'])
+
+    # Figura feita em LaTeX (TikZ): linha_do_tempo.tex
+    d.figura('Divisão no Tempo: Treino, Validação e Teste', 'linha_do_tempo.png', [
+        'Sem embaralhar: o modelo nunca vê o futuro.',
+        'No A, cada janela de validação é prevista por um modelo treinado com todos os dias anteriores.',
+        'No B, o modelo do teste é treinado com treino + validação e avaliado em lacunas artificiais.'])
 
     # Os métodos
     d.matematica('Regressão Ridge', [

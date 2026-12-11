@@ -1,0 +1,55 @@
+% Linha do tempo de treino, validação e teste dos Desafios A e B
+% Compilar: pdflatex linha_do_tempo.tex; pdftoppm -png -r 300 linha_do_tempo.pdf linha_do_tempo
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[paperwidth=30cm,paperheight=12cm,margin=0.5cm]{geometry}
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathreplacing}
+\pagestyle{empty}
+\definecolor{treino}{HTML}{9FB4E6}
+\definecolor{valid}{HTML}{26268C}
+\definecolor{teste}{HTML}{E8833A}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm, font=\large]
+
+% Desafio A: 1375 dias, 24 cm de largura
+\def\da{0.017455}
+\node[anchor=west, font=\Large\bfseries] at (0, 5.0) {Desafio A: diário, 1375 dias};
+\fill[treino] (0, 3) rectangle (500*\da, 3.9);
+\foreach \k in {0,...,7} {
+  \pgfmathsetmacro{\ini}{(500 + 75*\k)*\da}
+  \pgfmathsetmacro{\fim}{(575 + 75*\k)*\da}
+  \pgfmathsetmacro{\tom}{mod(\k,2) == 0 ? 100 : 85}
+  \fill[valid!\tom] (\ini, 3) rectangle (\fim, 3.9);
+}
+\fill[teste] (1100*\da, 3) rectangle (1375*\da, 3.9);
+\draw[thick] (0, 3) rectangle (1375*\da, 3.9);
+\node[white, font=\large\bfseries] at (800*\da, 3.45) {8 janelas de validação, 75 dias cada};
+\node[font=\large\bfseries] at (250*\da, 3.45) {Treino};
+\node[white, font=\large\bfseries] at (1237*\da, 3.45) {Teste};
+\draw[decorate, decoration={brace, amplitude=6pt, mirror}, thick] (0, 2.9) -- (1100*\da, 2.9)
+  node[midway, below=8pt] {Treino final: 80\%, 1100 dias};
+\draw[decorate, decoration={brace, amplitude=6pt, mirror}, thick] (1100*\da, 2.9) -- (1375*\da, 2.9)
+  node[midway, below=8pt] {20\%, 275 dias};
+\foreach \pos/\ancora/\data in {0/south west/{17/07/2018}, 500/south/{29/11/2019}, 1100/south/{21/07/2021}, 1375/south east/{21/04/2022}}
+  \node[anchor=\ancora, font=\normalsize] at (\pos*\da, 3.95) {\data};
+
+% Desafio B: 1752 h, 24 cm de largura
+\def\db{0.013699}
+\node[anchor=west, font=\Large\bfseries] at (0, 0.8) {Desafio B: horário, 1752 h};
+\fill[treino] (0, -1.2) rectangle (1152*\db, -0.3);
+\fill[valid] (1152*\db, -1.2) rectangle (1392*\db, -0.3);
+\fill[teste] (1392*\db, -1.2) rectangle (1752*\db, -0.3);
+\draw[thick] (0, -1.2) rectangle (1752*\db, -0.3);
+\node[font=\large\bfseries] at (576*\db, -0.75) {Treino: 1152 h (48 dias)};
+\node[white, font=\large\bfseries] at (1272*\db, -0.75) {Validação};
+\node[white, font=\large\bfseries] at (1572*\db, -0.75) {Teste};
+\node[below, font=\normalsize] at (1272*\db, -1.2) {240 h (10 dias)};
+\node[below, font=\normalsize] at (1572*\db, -1.2) {360 h (15 dias)};
+\foreach \pos/\ancora/\data in {0/south west/{11/06/2024}, 1152/south/{29/07/2024}, 1392/south/{08/08/2024}, 1752/south east/{22/08/2024}}
+  \node[anchor=\ancora, font=\normalsize] at (\pos*\db, -0.25) {\data};
+\end{tikzpicture}
+\end{document}
