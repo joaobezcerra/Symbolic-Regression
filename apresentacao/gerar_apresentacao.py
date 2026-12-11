@@ -203,8 +203,11 @@ class Deck:
         s = self.p.slides.add_slide(self.L['Title Only'])
         s.shapes.title.text = titulo
         x, y, w = Emu(600000), Emu(1500000), self.p.slide_width - Emu(1200000)
-        h = Emu(380000) * (len(linhas) + 1)
+        alturas = [Emu(380000) + Emu(260000) * max(str(v).count('\n') for v in row) for row in [cab] + linhas]
+        h = sum(alturas)
         t = s.shapes.add_table(len(linhas) + 1, len(cab), x, y, w, h).table
+        for i, a in enumerate(alturas):
+            t.rows[i].height = a
         if larg:
             for j, l in enumerate(larg):
                 t.columns[j].width = int(w * l / sum(larg))
@@ -212,13 +215,14 @@ class Deck:
             for j, v in enumerate(row):
                 cel = t.cell(i, j)
                 cel.text = str(v)
-                par = cel.text_frame.paragraphs[0]
-                par.alignment = PP_ALIGN.LEFT if j == 0 else PP_ALIGN.CENTER
-                for r in par.runs:
-                    r.font.size = Pt(tam)
-                    r.font.bold = i == 0 or i - 1 in destaque
-                    if i == 0:
-                        r.font.color.rgb = RGBColor(255, 255, 255)
+                cel.vertical_anchor = MSO_ANCHOR.MIDDLE
+                for par in cel.text_frame.paragraphs:
+                    par.alignment = PP_ALIGN.LEFT if j == 0 else PP_ALIGN.CENTER
+                    for r in par.runs:
+                        r.font.size = Pt(tam)
+                        r.font.bold = i == 0 or i - 1 in destaque
+                        if i == 0:
+                            r.font.color.rgb = RGBColor(255, 255, 255)
                 cel.fill.solid()
                 if i == 0:
                     cel.fill.fore_color.rgb = AZUL
@@ -230,17 +234,6 @@ class Deck:
             tb = s.shapes.add_textbox(x, y + h + Emu(250000), w, Emu(700000))
             tb.text_frame.word_wrap = True
             self.itens(tb.text_frame, nota, 15)
-        self.rodape(s)
-
-    # Figura de largura total com notas embaixo
-    def figura(self, titulo, arquivo, nota):
-        s = self.p.slides.add_slide(self.L['Title Only'])
-        s.shapes.title.text = titulo
-        w = self.p.slide_width - Inches(1.2)
-        pic = s.shapes.add_picture(str(PASTA / arquivo), Inches(0.6), Inches(1.3), width=w)
-        tb = s.shapes.add_textbox(Inches(0.6), pic.top + pic.height + Inches(0.3), w, Inches(1.3))
-        tb.text_frame.word_wrap = True
-        self.itens(tb.text_frame, nota, 17)
         self.rodape(s)
 
     def referencias(self, titulo, refs, tam=12):
@@ -289,19 +282,18 @@ def main():
        legenda=['ĉₜ: valor reconstruído do poluente na hora t', 'ĉₜˡⁱⁿ: interpolação linear da lacuna na hora t',
                 'g: correção aprendida', 'xₜ: vetor com o contexto da hora t'])
 
-    d.topicos('Como Resolvemos', [
-        'Carregar os dados e mapear os faltantes',
-        'Dividir no tempo: treino, validação e teste, sem embaralhar',
-        'Ajustar os modelos só no treino',
-        'Escolher na validação, com regra fixada antes do teste',
-        'Avaliar no teste com R², RMSE e MAPE',
-        'Um único script: python desafio_pg.py (cerca de 2 min)'])
-
-    # Figura feita em LaTeX (TikZ): linha_do_tempo.tex
-    d.figura('Divisão no Tempo: Treino, Validação e Teste', 'linha_do_tempo.png', [
-        'Sem embaralhar: o modelo nunca vê o futuro.',
-        'No A, cada janela de validação é prevista por um modelo treinado com todos os dias anteriores.',
-        'No B, o modelo do teste é treinado com treino + validação e avaliado em lacunas artificiais.'])
+    d.tabela('Como Resolvemos',
+             ['Desafio', 'Treino', 'Validação', 'Teste', 'Tempo de treino', 'Tempo de validação'],
+             [['A (diário)', '1100 dias\n07/2018 a 07/2021', '8 janelas de 75 dias\ndentro do treino',
+               '275 dias\n07/2021 a 04/2022', 'Ridge: < 0,01 s\nPG: cerca de 2 s', 'cerca de 1 min'],
+              ['B (horário)', '48 dias (1152 h)\n11/06 a 28/07/2024', '10 dias (240 h)\n29/07 a 07/08/2024',
+               '15 dias (360 h)\n08/08 a 22/08/2024', 'cerca de 5 s\n(6 poluentes)', 'cerca de 6 s']],
+             larg=[1.5, 2.2, 2.2, 2.2, 1.8, 1.8], tam=14,
+             nota=['Carregar, dividir no tempo sem embaralhar, ajustar só no treino, escolher na validação '
+                   'e avaliar no teste com R², RMSE e MAPE.',
+                   'No A, cada janela de validação é prevista por um modelo treinado com todos os dias anteriores; '
+                   'no B, o modelo do teste é retreinado com treino + validação.',
+                   'Tudo em um script (python desafio_pg.py, cerca de 2 min em 4 núcleos); a previsão leva cerca de 1 ms.'])
 
     # Os métodos
     d.matematica('Regressão Ridge', [
