@@ -354,15 +354,16 @@ def main():
                 'aₜ: dias desde a última medição', 'entradas padronizadas (média 0, desvio padrão 1)'])
 
     d.tabela('Desafio B: Resultados no Teste',
-             ['Poluente', 'Escolhido', 'R²', 'RMSE', 'RMSE da interpolação'],
-             [['O₃', 'Média Ridge + PG', '0,932', '11,0', '19,1'],
-              ['NO', 'Ridge', '0,746', '10,7', '20,2'],
-              ['NO₂', 'Ridge', '0,830', '9,8', '16,9'],
-              ['MP2,5', 'Média Ridge + PG', '0,814', '8,4', '10,1'],
-              ['MP10', 'Média Ridge + PG', '0,843', '32,1', '37,6'],
-              ['CO', 'Ridge', '0,831', '159,0', '342,2']],
-             destaque=(0, 3, 4), larg=[1.4, 2.6, 1.2, 1.2, 2.6],
+             ['Poluente', 'Escolhido', 'R²', 'RMSE', 'MAPE', 'RMSE da interpolação'],
+             [['O₃', 'Média Ridge + PG', '0,932', '11,0', '35,2%', '19,1'],
+              ['NO', 'Ridge', '0,746', '10,7', '134,1%', '20,2'],
+              ['NO₂', 'Ridge', '0,830', '9,8', '26,4%', '16,9'],
+              ['MP2,5', 'Média Ridge + PG', '0,814', '8,4', '28,1%', '10,1'],
+              ['MP10', 'Média Ridge + PG', '0,843', '32,1', '23,8%', '37,6'],
+              ['CO', 'Ridge', '0,831', '159,0', '31,7%', '342,2']],
+             destaque=(0, 3, 4), larg=[1.4, 2.6, 1.1, 1.1, 1.2, 2.4],
              nota=['Em todos os poluentes o erro cai bastante em relação à interpolação linear.',
+                   'MAPE do NO alto por causa dos zeros e valores perto de zero; o R² de 0,746 mostra que funciona.',
                    '324 horas vazias preenchidas; cada valor indica o método usado.'])
 
     d.comparacao('Desafio B: O Que Aprendemos',
