@@ -250,7 +250,7 @@ def main():
     eq_ridge_a, eqs_pg_a = equacoes_simbolicas_a()
 
     d = Deck()
-    d.capa('Previsão e Reconstrução de Poluentes com Programação Genética',
+    d.capa('Previsão e Reconstrução de Poluentes com Regressão Simbólica',
            'João Gabriel de Morais Bezerra\nBreno Ortiz Nalin', LAB)
 
     d.comparacao('Os Dois Desafios',
@@ -311,7 +311,9 @@ def main():
                 'β: coeficientes (com chapéu, os estimados)', 'λ: peso da penalidade',
                 '‖·‖²: soma dos quadrados', 'I: matriz identidade', 'ᵀ: transposta', '⁻¹: inversa'])
 
-    d.topicos('Programação Genética', [
+    d.topicos('Regressão Simbólica com PG', [
+        'Regressão simbólica: descobrir a fórmula dos dados, e não só os coeficientes',
+        'Programação genética (PG) é o método que busca a fórmula',
         'Cada candidato é uma equação em forma de árvore [7]',
         '>operações: soma, produto, divisão, max, min, raiz, log, tanh',
         'Evolução por 40 gerações no A e 30 no B: seleção, cruzamento e mutação',
@@ -321,7 +323,7 @@ def main():
 
     d.topicos('Ridge + PG', [
         'Ridge: resolve a parte linear de forma exata e estável',
-        'PG: procura a forma não linear da relação',
+        'PG (regressão simbólica): procura a forma da relação, linear ou não',
         'Combinação: média simples das duas previsões [9, 10]',
         'Como os dois erram de jeitos diferentes, a média é mais estável',
         'Competem como candidatos; a validação decide qual entra'])

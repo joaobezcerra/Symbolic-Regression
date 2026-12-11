@@ -1,4 +1,4 @@
-# Desafio EV: previsão de MP2,5 (A) e reconstrução de lacunas (B) com programação genética
+# Desafio EV: previsão de MP2,5 (A) e reconstrução de lacunas (B) com regressão simbólica (programação genética)
 
 Trabalho de João Gabriel de Morais Bezerra e Breno Ortiz Nalin, desenvolvido no LSNIA (Laboratório de Simulações Numéricas e Inteligência Artificial). A apresentação de 11 de dezembro de 2026 está em `apresentacao/` (PPTX no tema Fake Beamer e PDF) e é gerada por `python apresentacao/gerar_apresentacao.py`, que usa o SymPy para simplificar as equações evoluídas (requer python-pptx, sympy e matplotlib; o pipeline principal continua só com NumPy e Pandas). A solução também foi comparada com um LightGBM sem ajuste fino (números gerados por `python apresentacao/comparacao_lightgbm.py`, que precisa de lightgbm e scikit-learn): no Desafio A a Ridge vence em R² e RMSE; no B o LightGBM seria melhor em O₃, NO e NO₂ e pior em MP2,5 e CO.
 
