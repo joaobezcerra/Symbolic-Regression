@@ -1,7 +1,7 @@
 # Desafios A e B com programação genética (PG).
 # Uso: python desafio_pg.py  (só NumPy e Pandas; cerca de 2 min)
 # Etapas: carregar, explorar, dividir, ajustar no treino, avaliar (R², RMSE, MAPE).
-# O notebook Desafio_PG.ipynb chama as mesmas funções, etapa por etapa.
+# Os notebooks DesafioA.ipynb e DesafioB.ipynb chamam as mesmas funções, etapa por etapa.
 from pathlib import Path
 from time import perf_counter
 
