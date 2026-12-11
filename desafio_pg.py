@@ -1,6 +1,7 @@
 # Desafios A e B com programação genética (PG).
 # Uso: python desafio_pg.py  (só NumPy e Pandas; cerca de 2 min)
 # Etapas: carregar, explorar, dividir, ajustar no treino, avaliar (R², RMSE, MAPE).
+# Teste interno: último trecho da série do desafio. Teste oficial: dados novos do organizador.
 # Os notebooks DesafioA.ipynb e DesafioB.ipynb chamam as mesmas funções, etapa por etapa.
 from pathlib import Path
 from time import perf_counter
@@ -247,6 +248,15 @@ def equacoes_a(X, y, corte):
     return linhas
 
 
+# Teste oficial do organizador: dias novos (22/04/2022 em diante), nunca vistos na escolha.
+# Treina com os 1375 dias do desafio e usa o modelo já escolhido na validação.
+def testar_oficial_a(escolhido):
+    c = carregar_a()
+    novo = pd.read_csv(DADOS / 'teste_pm25_diário.csv', parse_dates=['data'], index_col='data')[c.columns]
+    tudo = pd.concat([c, novo])
+    return testar_a(montar_entradas(tudo), tudo['mp25'], len(c), escolhido)
+
+
 def desafio_a():
     RELATORIO.append('\n## Desafio A: previsão diária de MP2,5 (D+1)\n')
 
@@ -259,7 +269,7 @@ def desafio_a():
     secao('A.1 Séries e faltantes', resumo(c, 'dias'), nd=2, texto=(
         f'{len(c)} dias de {c.index[0].date()} a {c.index[-1].date()}; intervalo entre registros '
         f'(h): {intervalos_h(c.index)}. MP2,5 medido em {y.count()} dias. '
-        f'Teste (20% finais) a partir de {c.index[corte].date()}.'))
+        f'Teste interno (20% finais) a partir de {c.index[corte].date()}.'))
 
     # 3. Dividir e 4. ajustar: validação cronológica nos 80% iniciais
     X = montar_entradas(c)
@@ -273,12 +283,19 @@ def desafio_a():
 
     # 5. Avaliar no teste
     teste, prev, p90 = testar_a(X, y, corte, escolhido)
-    secao('A.4 Teste final (20% finais, só dias com MP2,5 medido)', teste,
+    secao('A.4 Teste interno (20% finais, só dias com MP2,5 medido)', teste,
           texto=f'Pico = dia com MP2,5 de pelo menos {p90:.1f} µg/m³ (percentil 90 do treino).')
     prev.to_csv(SAIDA / 'A_previsoes_teste.csv')
 
     eqs = '\n'.join(f'- `{e}`' for e in equacoes_a(X, y, corte))
     secao('A.5 Equações (Ridge e os 5 programas da PG; entradas padronizadas)', texto=eqs)
+
+    # 6. Teste oficial (dados novos do organizador)
+    oficial, prev_of, p90_of = testar_oficial_a(escolhido)
+    secao('A.6 Teste oficial (22/04/2022 a 31/03/2023; treino com todos os 1375 dias)', oficial,
+          texto=f'Modelo escolhido na validação, antes de ver estes dados: **{escolhido}**. '
+                f'Pico = MP2,5 de pelo menos {p90_of:.1f} µg/m³.')
+    prev_of.to_csv(SAIDA / 'A_previsoes_teste_oficial.csv')
 
 
 # Desafio B: preencher lacunas horárias
@@ -400,6 +417,19 @@ def tabela_teste_b(teste, escolha, metrica):
     return tab
 
 
+# Teste oficial do organizador: valor verdadeiro das horas realmente vazias da série
+def testar_oficial_b(d):
+    verdade = pd.read_csv(DADOS / 'teste_poluentes_horário.csv', parse_dates=['data'])
+    modelos, perfil = treinar(d)
+    linhas = []
+    for col in POL:
+        falta = d[col].isna()
+        obs = verdade[verdade['poluente'] == col].set_index('data')['valor'].reindex(d.index[falta])
+        for metodo, p in prever(d, col, modelos, perfil).items():
+            linhas.append({'poluente': col, 'método': metodo, **metricas(obs.to_numpy(), p[falta].to_numpy())})
+    return pd.DataFrame(linhas)
+
+
 # Treina com a série inteira e preenche só as horas vazias
 def reconstruir_b(d, escolha):
     modelos, perfil = treinar(d)
@@ -432,13 +462,20 @@ def desafio_b():
     teste['escolhido'] = np.where(teste['método'] == teste['poluente'].map(escolha), 'sim', '')
     teste.to_csv(SAIDA / 'B_metricas_teste.csv', index=False)
     for metrica in ['R²', 'RMSE', 'MAPE (%)']:
-        secao(f'B.3 Teste final, {metrica}', tabela_teste_b(teste, escolha, metrica))
+        secao(f'B.3 Teste interno, {metrica}', tabela_teste_b(teste, escolha, metrica))
+
+    # Teste oficial: as 324 horas vazias de verdade, com o valor real do organizador
+    oficial = testar_oficial_b(d)
+    oficial['escolhido'] = np.where(oficial['método'] == oficial['poluente'].map(escolha), 'sim', '')
+    oficial.to_csv(SAIDA / 'B_metricas_teste_oficial.csv', index=False)
+    for metrica in ['R²', 'RMSE', 'MAPE (%)']:
+        secao(f'B.4 Teste oficial (horas vazias da série), {metrica}', tabela_teste_b(oficial, escolha, metrica))
 
     # Série completa
     completo, modelos = reconstruir_b(d, escolha)
     completo.to_csv(SAIDA / 'B_poluentes_reconstruidos.csv')
     eqs = '\n'.join(f'- {col}: `correção = {modelos[col]["PG"].modelos[0].expressao()}`' for col in POL)
-    secao('B.4 Série completa e programas evoluídos (1ª semente; correção somada à interpolação linear)',
+    secao('B.5 Série completa e programas evoluídos (1ª semente; correção somada à interpolação linear)',
           texto=(f'{int(d.isna().sum().sum())} valores preenchidos; faltantes restantes: '
                  f'{int(completo[POL].isna().sum().sum())}.\n\n' + eqs))
 

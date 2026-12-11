@@ -2,7 +2,7 @@
 
 Trabalho de João Gabriel de Morais Bezerra e Breno Ortiz Nalin, desenvolvido no LSNIA (Laboratório de Simulações Numéricas e Inteligência Artificial). A apresentação de 11 de dezembro de 2026 está em `apresentacao/` (PPTX no tema Fake Beamer e PDF) e é gerada por `python apresentacao/gerar_apresentacao.py`, que usa o SymPy para simplificar as equações evoluídas (requer python-pptx, sympy e matplotlib; o pipeline principal continua só com NumPy e Pandas). A solução também foi comparada com um LightGBM sem ajuste fino (números gerados por `python apresentacao/comparacao_lightgbm.py`, que precisa de lightgbm e scikit-learn): no Desafio A a Ridge vence em R² e RMSE; no B o LightGBM seria melhor em O₃, NO e NO₂ e pior em MP2,5 e CO.
 
-Este repositório aprimora os notebooks originais (`originais/DesafioA.ipynb` e `originais/DesafioB.ipynb`) com **programação genética (PG)** na forma de regressão simbólica. O código é único e resolve os dois desafios de ponta a ponta: `python desafio_pg.py` carrega os dados de `dados/`, explora as séries e os faltantes, divide cronologicamente em treino, validação e teste, ajusta os modelos só no treino, avalia com R², RMSE e MAPE e grava tudo em `resultados/` (`resultados.md` com as tabelas, `A_previsoes_teste.csv`, `B_metricas_teste.csv`, `B_poluentes_reconstruidos.csv` e o log). A execução leva cerca de 2 minutos e depende só de NumPy e Pandas. Cada etapa é uma função própria (`carregar_a`, `validar_a`, `escolher_a`, `testar_a` e as equivalentes do B), o que facilita explicar e reutilizar o código passo a passo. Os notebooks `DesafioA.ipynb` e `DesafioB.ipynb` percorrem essas mesmas etapas, já executados, com tabelas, gráficos e as equações obtidas.
+Este repositório aprimora os notebooks originais (`originais/DesafioA.ipynb` e `originais/DesafioB.ipynb`) com **programação genética (PG)** na forma de regressão simbólica. O código é único e resolve os dois desafios de ponta a ponta: `python desafio_pg.py` carrega os dados de `dados/`, explora as séries e os faltantes, divide cronologicamente em treino, validação e teste, ajusta os modelos só no treino, avalia com R², RMSE e MAPE e grava tudo em `resultados/` (`resultados.md` com as tabelas, `A_previsoes_teste.csv`, `B_metricas_teste.csv`, as versões `_oficial` do teste do organizador, `B_poluentes_reconstruidos.csv` e o log). A execução leva cerca de 2 minutos e depende só de NumPy e Pandas. Cada etapa é uma função própria (`carregar_a`, `validar_a`, `escolher_a`, `testar_a` e as equivalentes do B), o que facilita explicar e reutilizar o código passo a passo. Os notebooks `DesafioA.ipynb` e `DesafioB.ipynb` percorrem essas mesmas etapas, já executados, com tabelas, gráficos e as equações obtidas.
 
 ## O motor de programação genética
 
@@ -10,7 +10,7 @@ Em `gp.py`, cada indivíduo é um programa em árvore, guardado em notação pre
 
 ## Desafio A: MP2,5 de amanhã
 
-A série diária vai de 17/07/2018 a 21/04/2022 (1375 dias, sem buracos no calendário), com MP2,5 medido em 1297 dias e maior lacuna de 15 dias. A meteorologia está completa, exceto o vento, que falta em 7,7% dos dias em blocos de até 55 dias. As entradas são deslocadas um dia, para o modelo ver só o passado: último MP2,5, médias de 3 e 7 dias, variação do último dia, idade da leitura, umidade, sazonalidade e, na versão completa, a meteorologia da véspera. Os 80% iniciais formam o desenvolvimento e os 20% finais, a partir de 21/07/2021, o teste.
+A série diária vai de 17/07/2018 a 21/04/2022 (1375 dias, sem buracos no calendário), com MP2,5 medido em 1297 dias e maior lacuna de 15 dias. A meteorologia está completa, exceto o vento, que falta em 7,7% dos dias em blocos de até 55 dias. As entradas são deslocadas um dia, para o modelo ver só o passado: último MP2,5, médias de 3 e 7 dias, variação do último dia, idade da leitura, umidade, sazonalidade e, na versão completa, a meteorologia da véspera. Os 80% iniciais formam o desenvolvimento e os 20% finais, a partir de 21/07/2021, o teste interno (o organizador chama esse trecho de validação).
 
 A escolha do modelo usa 8 janelas cronológicas dentro do desenvolvimento e a regra de 1 erro padrão: entre os modelos cujo RMSE médio fica até o melhor mais um erro padrão, fica o mais simples. A regra existe porque as diferenças entre os modelos são pequenas perto da variação entre janelas: a PG com todas as entradas teve o menor RMSE médio (6,73), mas com erro padrão de 0,82, e todos os modelos exceto a persistência ficam abaixo do limite de 7,55. Pela regra, a escolhida antes do teste foi a **Ridge sem vento**, o modelo mais simples desse grupo.
 
@@ -41,6 +41,32 @@ A série horária vai de 11/06/2024 a 22/08/2024 (1752 horas, sem buracos no cal
 | CO | Ridge | 0,831 | 158,974 | 31,7 | 342,174 |
 
 Em todos os poluentes o método escolhido reduz bastante o erro da interpolação linear; no O₃, o RMSE cai de 19,1 para 11,0. Em relação à versão anterior, que escolhia a PG pura para O₃, MP2,5 e MP10, a média melhorou o teste no MP2,5 (RMSE de 8,61 para 8,40) e no MP10 (de 33,25 para 32,14) e piorou um pouco no O₃ (de 10,69 para 11,04). As equações evoluídas fazem sentido físico: a correção do O₃ diminui com o NO (o NO consome O₃) e a do MP2,5 segue o MP10 e o CO, que vêm das mesmas fontes. Por fim, os modelos são retreinados com a série inteira e só as 324 horas vazias são preenchidas; `resultados/B_poluentes_reconstruidos.csv` traz, para cada valor preenchido, a coluna `<poluente>_metodo` com o método usado.
+
+## Teste oficial do organizador
+
+O organizador publicou depois os dados de teste (`dados/teste_pm25_diário.csv` e `dados/teste_poluentes_horário.csv`). Eles não foram usados em nenhuma escolha: os modelos escolhidos na validação continuam os mesmos, e o `desafio_pg.py` apenas os avalia nesses dados (seções A.6 e B.4 de `resultados/resultados.md`, mais `A_previsoes_teste_oficial.csv` e `B_metricas_teste_oficial.csv`). Como a revisão do método foi feita depois de ver o teste interno, o teste oficial é a medida mais limpa do desempenho. O teste interno é o último trecho da própria série (21/07/2021 a 21/04/2022 no A e as horas 1392 em diante no B); o organizador chama o trecho do A de validação.
+
+No Desafio A, o teste oficial tem 344 dias (22/04/2022 a 31/03/2023, 336 com MP2,5 medido), e os modelos são treinados com os 1375 dias do desafio. A Ridge sem vento, escolhida antes, supera a persistência, e a PG com memória de 7 dias fica um pouco à frente (R² de 0,458), uma diferença pequena que a regra de 1 erro padrão já tratava como empate. O R² é menor que no teste interno, como se espera com dados realmente novos, e nos picos a persistência erra tanto quanto os demais.
+
+| modelo | R² | RMSE | MAPE (%) | RMSE picos |
+|---|---|---|---|---|
+| Persistência | 0,279 | 9,122 | 45,3 | 14,5 |
+| Ridge (sem vento), escolhida | 0,429 | 8,118 | 43,7 | 14,6 |
+| PG (sem vento) | 0,396 | 8,352 | 43,9 | 15,5 |
+| PG (memória 7d) | 0,458 | 7,914 | 41,6 | 14,4 |
+| Média Ridge + PG (memória 7d) | 0,447 | 7,987 | 42,6 | 14,5 |
+| PG (todas as entradas) | 0,408 | 8,270 | 43,9 | 15,5 |
+
+No Desafio B, o teste oficial é o valor verdadeiro das 324 horas realmente vazias da série, e os modelos são treinados com a série inteira, sem esses valores. O método escolhido reduz o RMSE da interpolação linear em todos os poluentes, menos no MP10, onde ele empata (14,6 contra 14,5); no MP10 a Ridge sozinha teria sido um pouco melhor (13,9). O CO é o mais difícil (R² de 0,65), e o MAPE do NO continua inflado pelos zeros.
+
+| poluente | escolhido na validação | R² | RMSE | MAPE (%) | RMSE linear |
+|---|---|---|---|---|---|
+| O₃ | Média Ridge + PG | 0,905 | 9,405 | 22,9 | 12,615 |
+| NO | Ridge | 0,745 | 7,638 | 125,5 | 12,616 |
+| NO₂ | Ridge | 0,878 | 7,708 | 35,5 | 14,172 |
+| MP2,5 | Média Ridge + PG | 0,706 | 9,540 | 29,6 | 11,902 |
+| MP10 | Média Ridge + PG | 0,889 | 14,606 | 11,4 | 14,459 |
+| CO | Ridge | 0,651 | 164,158 | 31,3 | 286,089 |
 
 ## Histórico e limitações
 

@@ -5,7 +5,7 @@
 
 ### A.1 Séries e faltantes
 
-1375 dias de 2018-07-17 a 2022-04-21; intervalo entre registros (h): [24]. MP2,5 medido em 1297 dias. Teste (20% finais) a partir de 2021-07-21.
+1375 dias de 2018-07-17 a 2022-04-21; intervalo entre registros (h): [24]. MP2,5 medido em 1297 dias. Teste interno (20% finais) a partir de 2021-07-21.
 
 |  | faltantes | % faltante | maior lacuna (dias) | zeros | média | desvio | mín | máx |
 |---|---|---|---|---|---|---|---|---|
@@ -48,7 +48,7 @@ Regra de 1 erro padrão: o mais simples com RMSE médio até 7.547. Escolhido an
 | 2021-05-07 | 11.51 | 9.68 | 9.80 | 9.69 | 9.65 | 9.90 |
 
 
-### A.4 Teste final (20% finais, só dias com MP2,5 medido)
+### A.4 Teste interno (20% finais, só dias com MP2,5 medido)
 
 Pico = dia com MP2,5 de pelo menos 33.1 µg/m³ (percentil 90 do treino).
 
@@ -70,6 +70,20 @@ Pico = dia com MP2,5 de pelo menos 33.1 µg/m³ (percentil 90 do treino).
 - `PG semente 2 (3 nós): MP2,5(amanhã) = 18.65 + -0.9203 * (ultimo_mp25 / idade_leitura)`
 - `PG semente 3 (9 nós): MP2,5(amanhã) = 18.62 + -2.042 * ((((cos_ano + ur) - delta_1d) - ultimo_mp25) - ultimo_mp25)`
 - `PG semente 4 (9 nós): MP2,5(amanhã) = 16.95 + 2.87 * (ultimo_mp25 + max(ultimo_mp25, (ultimo_mp25 + (delta_1d - cos_ano))))`
+
+
+### A.6 Teste oficial (22/04/2022 a 31/03/2023; treino com todos os 1375 dias)
+
+Modelo escolhido na validação, antes de ver estes dados: **Ridge (sem vento)**. Pico = MP2,5 de pelo menos 32.3 µg/m³.
+
+| modelo | n | R² | RMSE | MAPE (%) | RMSE picos | viés picos | escolhido |
+|---|---|---|---|---|---|---|---|
+| Persistência | 336 | 0.279 | 9.122 | 45.296 | 14.480 | -6.269 |  |
+| Ridge (sem vento) | 336 | 0.429 | 8.118 | 43.691 | 14.599 | -11.012 | sim |
+| PG (sem vento) | 336 | 0.396 | 8.352 | 43.942 | 15.550 | -11.744 |  |
+| PG (memória 7d) | 336 | 0.458 | 7.914 | 41.637 | 14.393 | -10.734 |  |
+| Média Ridge + PG (memória 7d) | 336 | 0.447 | 7.987 | 42.583 | 14.479 | -10.873 |  |
+| PG (todas as entradas) | 336 | 0.408 | 8.270 | 43.908 | 15.469 | -11.740 |  |
 
 
 ## Desafio B: reconstrução de lacunas horárias
@@ -101,7 +115,7 @@ Pico = dia com MP2,5 de pelo menos 33.1 µg/m³ (percentil 90 do treino).
 | co | 382.263 | 326.108 | 191.790 | 220.694 | 204.110 | 41.188 | Ridge |
 
 
-### B.3 Teste final, R²
+### B.3 Teste interno, R²
 
 | poluente | Perfil | Linear | Ridge | PG | Média Ridge + PG | escolhido |
 |---|---|---|---|---|---|---|
@@ -113,7 +127,7 @@ Pico = dia com MP2,5 de pelo menos 33.1 µg/m³ (percentil 90 do treino).
 | co | 0.604 | 0.216 | 0.831 | 0.818 | 0.837 | Ridge |
 
 
-### B.3 Teste final, RMSE
+### B.3 Teste interno, RMSE
 
 | poluente | Perfil | Linear | Ridge | PG | Média Ridge + PG | escolhido |
 |---|---|---|---|---|---|---|
@@ -125,7 +139,7 @@ Pico = dia com MP2,5 de pelo menos 33.1 µg/m³ (percentil 90 do treino).
 | co | 243.168 | 342.174 | 158.974 | 164.913 | 156.200 | Ridge |
 
 
-### B.3 Teste final, MAPE (%)
+### B.3 Teste interno, MAPE (%)
 
 | poluente | Perfil | Linear | Ridge | PG | Média Ridge + PG | escolhido |
 |---|---|---|---|---|---|---|
@@ -137,7 +151,43 @@ Pico = dia com MP2,5 de pelo menos 33.1 µg/m³ (percentil 90 do treino).
 | co | 40.207 | 57.202 | 31.682 | 31.072 | 30.587 | Ridge |
 
 
-### B.4 Série completa e programas evoluídos (1ª semente; correção somada à interpolação linear)
+### B.4 Teste oficial (horas vazias da série), R²
+
+| poluente | Perfil | Linear | Ridge | PG | Média Ridge + PG | escolhido |
+|---|---|---|---|---|---|---|
+| o3 | 0.724 | 0.828 | 0.880 | 0.915 | 0.905 | Média Ridge + PG |
+| no | 0.328 | 0.304 | 0.745 | 0.732 | 0.741 | Ridge |
+| no2 | 0.670 | 0.589 | 0.878 | 0.844 | 0.871 | Ridge |
+| mp25 | 0.064 | 0.542 | 0.746 | 0.590 | 0.706 | Média Ridge + PG |
+| mp10 | 0.148 | 0.892 | 0.900 | 0.833 | 0.889 | Média Ridge + PG |
+| co | -0.277 | -0.059 | 0.651 | 0.577 | 0.640 | Ridge |
+
+
+### B.4 Teste oficial (horas vazias da série), RMSE
+
+| poluente | Perfil | Linear | Ridge | PG | Média Ridge + PG | escolhido |
+|---|---|---|---|---|---|---|
+| o3 | 15.987 | 12.615 | 10.550 | 8.872 | 9.405 | Média Ridge + PG |
+| no | 12.397 | 12.616 | 7.638 | 7.830 | 7.688 | Ridge |
+| no2 | 12.697 | 14.172 | 7.708 | 8.725 | 7.930 | Ridge |
+| mp25 | 17.020 | 11.902 | 8.867 | 11.258 | 9.540 | Média Ridge + PG |
+| mp10 | 40.554 | 14.459 | 13.888 | 17.961 | 14.606 | Média Ridge + PG |
+| co | 314.190 | 286.089 | 164.158 | 180.777 | 166.822 | Ridge |
+
+
+### B.4 Teste oficial (horas vazias da série), MAPE (%)
+
+| poluente | Perfil | Linear | Ridge | PG | Média Ridge + PG | escolhido |
+|---|---|---|---|---|---|---|
+| o3 | 39.099 | 38.113 | 33.713 | 21.715 | 22.946 | Média Ridge + PG |
+| no | 116.076 | 94.064 | 125.521 | 131.501 | 127.926 | Ridge |
+| no2 | 54.803 | 36.095 | 35.490 | 34.599 | 21.847 | Ridge |
+| mp25 | 45.532 | 35.478 | 29.349 | 35.976 | 29.558 | Média Ridge + PG |
+| mp10 | 54.584 | 15.167 | 13.855 | 14.385 | 11.387 | Média Ridge + PG |
+| co | 60.881 | 42.348 | 31.312 | 31.035 | 30.206 | Ridge |
+
+
+### B.5 Série completa e programas evoluídos (1ª semente; correção somada à interpolação linear)
 
 324 valores preenchidos; faltantes restantes: 0.
 
