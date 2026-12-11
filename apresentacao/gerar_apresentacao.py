@@ -334,11 +334,12 @@ def main():
              nota=['A Ridge supera a persistência; a PG que venceu a validação caiu no teste (sobreajuste).',
                    'Limitação: os picos do inverno seco de 2021 ficam subestimados.'])
 
-    d.matematica('Desafio A: Equações Encontradas', [
+    d.matematica('Desafio A: Equação da PG', [
         ('t', 'A PG devolve equações legíveis, simplificadas pelo SymPy. Duas execuções independentes chegaram a:'),
         ('m', r'\hat{y}_{t+1} = ' + eqs_pg_a[0]),
         ('t', 'Leitura: o MP2,5 de hoje e a tendência de alta aumentam a previsão; umidade e verão diminuem.'),
-        ('t', 'A Ridge escolhida aponta na mesma direção: o MP2,5 de hoje é a entrada de maior peso.'),
+        ('t', 'O modelo escolhido foi a Ridge. A PG, mesmo podendo usar funções não lineares, chegou a uma '
+              'equação quase linear e com os mesmos sinais, o que reforça a escolha do modelo linear.'),
     ], tam_texto=20, tam_formula=22,
        legenda=['ŷₜ₊₁: previsão do MP2,5 de amanhã (µg/m³)', 'yₜ: MP2,5 de hoje', 'Δyₜ: variação de ontem para hoje',
                 'UR: umidade relativa do ar', 'cos φ: época do ano (1 em janeiro, verão; -1 em julho, inverno)',
