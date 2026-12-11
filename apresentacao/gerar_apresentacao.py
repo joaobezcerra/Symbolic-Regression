@@ -199,7 +199,7 @@ class Deck:
             r.font.size = Pt(14)
             r.font.color.rgb = RGBColor(0x44, 0x44, 0x44)
 
-    def tabela(self, titulo, cab, linhas, destaque=(), nota=None, larg=None):
+    def tabela(self, titulo, cab, linhas, destaque=(), nota=None, larg=None, tam=15):
         s = self.p.slides.add_slide(self.L['Title Only'])
         s.shapes.title.text = titulo
         x, y, w = Emu(600000), Emu(1500000), self.p.slide_width - Emu(1200000)
@@ -215,7 +215,7 @@ class Deck:
                 par = cel.text_frame.paragraphs[0]
                 par.alignment = PP_ALIGN.LEFT if j == 0 else PP_ALIGN.CENTER
                 for r in par.runs:
-                    r.font.size = Pt(15)
+                    r.font.size = Pt(tam)
                     r.font.bold = i == 0 or i - 1 in destaque
                     if i == 0:
                         r.font.color.rgb = RGBColor(255, 255, 255)
@@ -327,14 +327,16 @@ def main():
 
     # Resultados
     d.tabela('Desafio A: Resultados no Teste',
-             ['Modelo', 'R²', 'RMSE', 'MAPE'],
-             [['Persistência (repete o valor de hoje)', '0,496', '8,73', '43,2%'],
-              ['Ridge (sem vento), escolhida', '0,585', '7,93', '40,9%'],
-              ['PG (memória 7d)', '0,569', '8,07', '41,2%'],
-              ['Média Ridge + PG', '0,580', '7,97', '40,8%'],
-              ['PG (todas as entradas)', '0,533', '8,40', '39,9%']],
-             destaque=(1,), larg=[4.4, 1.6, 1.6, 1.6],
-             nota=['A Ridge supera a persistência; a PG que venceu a validação caiu no teste (sobreajuste).',
+             ['Modelo', 'RMSE val', 'EP val', 'R² teste', 'RMSE teste', 'MAPE teste', 'RMSE picos'],
+             [['Persistência', '7,975', '1,145', '0,496', '8,734', '43,2%', '15,5'],
+              ['Ridge (sem vento), escolhida', '7,127', '0,911', '0,585', '7,925', '40,9%', '18,5'],
+              ['PG (sem vento)', '7,118', '0,949', '0,557', '8,186', '42,2%', '20,1'],
+              ['PG (memória 7d)', '6,962', '0,927', '0,569', '8,072', '41,2%', '19,8'],
+              ['Média Ridge + PG (memória 7d)', '6,988', '0,923', '0,580', '7,967', '40,8%', '19,1'],
+              ['PG (todas as entradas)', '6,729', '0,819', '0,533', '8,399', '39,9%', '21,4']],
+             destaque=(1,), larg=[3.6, 1.2, 1.0, 1.1, 1.2, 1.2, 1.3], tam=13,
+             nota=['Val: média das 8 janelas; EP: erro padrão; picos: dias com MP2,5 de pelo menos 33,1 µg/m³.',
+                   'A Ridge supera a persistência; a PG que venceu a validação caiu no teste (sobreajuste).',
                    'Limitação: os picos do inverno seco de 2021 ficam subestimados.'])
 
     d.matematica('Desafio A: Ridge e PG', [
