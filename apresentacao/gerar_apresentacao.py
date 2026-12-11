@@ -287,7 +287,10 @@ def main():
     d.matematica('Regressão Ridge', [
         ('t', 'Regressão linear com uma penalidade no tamanho dos coeficientes [1 a 6]:'),
         ('m', r'\min_\beta\ \|y - Z\beta\|^2 + \lambda\,\|\beta\|^2 \quad\Longrightarrow\quad \hat{\beta} = (Z^T Z + \lambda I)^{-1} Z^T y'),
-        ('t', 'Por quê: as entradas andam juntas (o MP2,5 de hoje e a média de 3 dias têm correlação 0,82). '
+        ('t', 'Usada nos dois desafios: no A, prevê o MP2,5 de amanhã; no B, prevê a correção da interpolação '
+              'em cada hora escondida.'),
+        ('t', 'Por quê: nos dois as entradas andam juntas. No A, o MP2,5 de hoje e a média de 3 dias têm correlação 0,82; '
+              'no B, o MP2,5 e o MP10 da mesma hora também (0,82), assim como o NO₂ e o CO (0,82). '
               'A penalidade deixa os coeficientes estáveis.'),
         ('t', 'O λ é escolhido automaticamente por validação.'),
     ], tam_texto=22, tam_formula=26,
