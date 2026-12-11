@@ -302,10 +302,10 @@ def main():
     d.topicos('Programação Genética', [
         'Cada candidato é uma equação em forma de árvore [7]',
         '>operações: soma, produto, divisão, max, min, raiz, log, tanh',
-        'Evolução por 40 gerações: seleção, cruzamento e mutação',
+        'Evolução por 40 gerações no A e 30 no B: seleção, cruzamento e mutação',
         'Equações grandes são penalizadas: o resultado fica legível',
         'A PG busca a forma; os coeficientes saem por mínimos quadrados [8]',
-        'Previsão final: mediana de 5 execuções independentes'])
+        'Previsão final: mediana de 5 execuções no A e 3 no B'])
 
     d.topicos('Ridge + PG', [
         'Ridge: resolve a parte linear de forma exata e estável',
