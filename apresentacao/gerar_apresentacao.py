@@ -291,7 +291,8 @@ def main():
               'A penalidade deixa os coeficientes estáveis.'),
         ('t', 'O λ é escolhido automaticamente por validação.'),
     ], tam_texto=22, tam_formula=26,
-       legenda=['y: vetor com o alvo de cada dia', 'Z: matriz das entradas padronizadas (uma linha por dia)',
+       legenda=['y: vetor com o alvo (no A, o MP2,5 de cada dia; no B, a correção de cada hora escondida)',
+                'Z: matriz das entradas padronizadas (uma linha por dia no A e por hora no B)',
                 'β: coeficientes (com chapéu, os estimados)', 'λ: peso da penalidade',
                 '‖·‖²: soma dos quadrados', 'I: matriz identidade', 'ᵀ: transposta', '⁻¹: inversa'])
 
