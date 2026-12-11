@@ -378,7 +378,6 @@ def main():
         'Ridge: solução direta e estável; PG: equações legíveis',
         'Desafio A: a Ridge vence e a PG redescobre a mesma relação',
         'Desafio B: a média Ridge + PG é a melhor em O₃, MP2,5 e MP10',
-        'Próximo passo: prever melhor os picos do inverno seco',
         'Código: github.com/joaobezcerra/Desafio-Ev'], 20)
 
     d.referencias('Referências', [
@@ -421,7 +420,7 @@ def main():
               ['CO', '159,0', '172,3', 'não (ganho abaixo de 2%)']],
              destaque=(0, 1, 2), larg=[1.6, 2.2, 2.4, 3.6],
              nota=['LightGBM no lugar da Ridge e da PG como correção da interpolação, nas mesmas lacunas artificiais.',
-                   'Seria melhor nos gases (O₃, NO e NO₂) e pior em MP2,5 e CO: um próximo passo natural.'])
+                   'Seria melhor nos gases (O₃, NO e NO₂) e pior em MP2,5 e CO.'])
 
     destino = PASTA / 'Desafio_EV_PG.pptx'
     d.p.save(destino)
